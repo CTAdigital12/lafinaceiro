@@ -57,10 +57,21 @@ CommandInput.displayName = CommandPrimitive.Input.displayName;
 const CommandList = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.List>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.List>
->(({ className, ...props }, ref) => (
+>(({ className, onWheel, onTouchMove, ...props }, ref) => (
+  // Dentro de um Dialog modal, o Radix (react-remove-scroll) bloqueia wheel/touch
+  // em tudo que está fora do conteúdo do Dialog, e o Popover é renderizado num
+  // portal. Sem parar a propagação aqui, a lista de categorias não rola.
   <CommandPrimitive.List
     ref={ref}
-    className={cn("max-h-[300px] overflow-y-auto overflow-x-hidden", className)}
+    className={cn("max-h-[300px] overflow-y-auto overflow-x-hidden overscroll-contain", className)}
+    onWheel={(e) => {
+      e.stopPropagation();
+      onWheel?.(e);
+    }}
+    onTouchMove={(e) => {
+      e.stopPropagation();
+      onTouchMove?.(e);
+    }}
     {...props}
   />
 ));
