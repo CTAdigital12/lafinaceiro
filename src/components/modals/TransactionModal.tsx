@@ -96,6 +96,37 @@ export function TransactionModal({ open, onOpenChange, transaction, duplicateFro
   const isDuplicating = !!duplicateFrom;
   const isCreatingRefund = !!refundFrom;
 
+  // Devolução em CONTA (PIX devolvido): a receita só abate a despesa se apontar
+  // para ela. Candidatas = despesas da mesma conta, de mesmo valor, ainda não
+  // devolvidas por outra receita.
+  const needsRefundLink =
+    type === "income" && isRefund && paymentMethod === "account" && !isCreatingRefund;
+  const [refundCandidates, setRefundCandidates] = useState<
+    { id: string; description: string; date: string; amount: number }[]
+  >([]);
+  useEffect(() => {
+    if (!open || !needsRefundLink || !accountId || !amount) {
+      setRefundCandidates([]);
+      return;
+    }
+    let cancelled = false;
+    supabase
+      .from("transactions")
+      .select("id, description, date, amount")
+      .eq("account_id", accountId)
+      .eq("type", "expense")
+      .eq("amount", amount)
+      .eq("is_refund", false)
+      .order("date", { ascending: false })
+      .limit(20)
+      .then(({ data }) => {
+        if (!cancelled) setRefundCandidates(data ?? []);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, needsRefundLink, accountId, amount]);
+
   // Parcelamento só roda na criação (ver o `isInstallment && !isEditing` do
   // submit): o switch nem é renderizado ao editar, mas o estado sobrevive ao
   // fechar/reabrir do modal, então o rótulo tem de olhar as duas coisas.
@@ -111,6 +142,7 @@ export function TransactionModal({ open, onOpenChange, transaction, duplicateFro
       type,
       is_refund: isRefund,
       credit_card_id: paymentMethod === "credit_card" ? creditCardId || "cartao" : null,
+      refunded_transaction_id: refundedTransactionId,
     }) === "income"
       ? incomeCategories
       : expenseCategories;
@@ -923,10 +955,38 @@ export function TransactionModal({ open, onOpenChange, transaction, duplicateFro
             <Switch
               id="refund"
               checked={isRefund}
-              onCheckedChange={setIsRefund}
+              onCheckedChange={(checked) => {
+                setIsRefund(checked);
+                if (!checked && !isCreatingRefund) setRefundedTransactionId(null);
+              }}
               disabled={isCreatingRefund}
             />
           </div>
+
+          {needsRefundLink && (
+            <div className="space-y-2 p-3 rounded-lg bg-muted/50 border border-border">
+              <Label className="text-sm font-medium">Devolução de qual despesa?</Label>
+              <Select
+                value={refundedTransactionId ?? "none"}
+                onValueChange={(v) => setRefundedTransactionId(v === "none" ? null : v)}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Sem vínculo (não abate nenhuma despesa)</SelectItem>
+                  {refundCandidates.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {format(parseISO(c.date), "dd/MM/yyyy")} · {c.description} · {formatCurrency(Number(c.amount))}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Sem o vínculo, a devolução some dos relatórios: não é receita e não abate a despesa.
+              </p>
+            </div>
+          )}
 
           {/* Corporate Transaction - Show for both expenses and income */}
           <div className="flex items-center justify-between p-3 rounded-lg bg-muted/50 border border-border">

@@ -3,7 +3,7 @@ import {
   categoryKindFor,
   filterPureExpenses,
   filterPureIncome,
-  isCardIncomeRefund,
+  isIncomeRefund,
   isForecastExpense,
   isInvestmentContribution,
   isMonthlyExpense,
@@ -34,6 +34,7 @@ const tx = (
     is_provisional: boolean | null;
     status: string | null;
     credit_card_id: string | null;
+    refunded_transaction_id: string | null;
   }> = {},
 ) => ({
   type,
@@ -228,11 +229,23 @@ describe("estorno de cartão gravado como receita", () => {
     amount: 164.25,
   };
 
-  it("isCardIncomeRefund reconhece só receita + estorno + cartão", () => {
-    expect(isCardIncomeRefund(estorno)).toBe(true);
-    expect(isCardIncomeRefund(tx("income", { is_refund: true }))).toBe(false);
-    expect(isCardIncomeRefund(tx("income", { credit_card_id: "black" }))).toBe(false);
-    expect(isCardIncomeRefund(tx("expense", { is_refund: true, credit_card_id: "black" }))).toBe(false);
+  it("na conta, só o vínculo com a despesa faz a receita-estorno abater (PIX devolvido)", () => {
+    const devolucao = tx("income", { is_refund: true, refunded_transaction_id: "pix-enviado" });
+    expect(isIncomeRefund(devolucao)).toBe(true);
+    expect(isMonthlyExpenseRefund(devolucao)).toBe(true);
+    expect(isMonthlyIncome(devolucao)).toBe(false);
+    // sem vínculo continua como antes: não inventa economia
+    expect(isIncomeRefund(tx("income", { is_refund: true }))).toBe(false);
+    // a despesa original + a devolução vinculada somam zero
+    const enviado = { ...tx("expense"), amount: 6000 };
+    expect(sumBudgetSpending([enviado, { ...devolucao, amount: 6000 }]).paid).toBe(0);
+  });
+
+  it("isIncomeRefund reconhece receita + estorno + cartão", () => {
+    expect(isIncomeRefund(estorno)).toBe(true);
+    expect(isIncomeRefund(tx("income", { is_refund: true }))).toBe(false);
+    expect(isIncomeRefund(tx("income", { credit_card_id: "black" }))).toBe(false);
+    expect(isIncomeRefund(tx("expense", { is_refund: true, credit_card_id: "black" }))).toBe(false);
   });
 
   it("abate a despesa do mês, e não vira despesa nem receita", () => {
