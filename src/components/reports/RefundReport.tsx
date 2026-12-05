@@ -21,7 +21,7 @@ import { ListSearchInput } from "@/components/ui/list-search-input";
 import { ListSortButtons } from "@/components/ui/list-sort-buttons";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 import { formatDateBR } from "@/lib/dateUtils";
-import { isCardIncomeRefund } from "@/lib/transactionFilters";
+import { isIncomeRefund } from "@/lib/transactionFilters";
 
 interface RefundSummary {
   categoryId: string;
@@ -63,7 +63,7 @@ export function RefundReport() {
     // cartão gravado como receita (importação/conciliação de fatura) também é
     // lado-despesa — sem ele, o estorno mais comum não aparecia aqui.
     const expenseTransactions = transactions.filter(
-      t => (t.type === "expense" || isCardIncomeRefund(t)) && !t.is_investment_contribution,
+      t => (t.type === "expense" || isIncomeRefund(t)) && !t.is_investment_contribution,
     );
     
     // Group by category

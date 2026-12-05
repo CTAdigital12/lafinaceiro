@@ -6,7 +6,7 @@ import type { Transaction } from "@/hooks/useTransactions";
 /**
  * Estorno de compra no cartão é gravado como RECEITA (é o formato da
  * importação da fatura e da Conciliação de Faturas), mas abate a categoria da
- * COMPRA nos relatórios (`isCardIncomeRefund`). O modal mostrava a lista de
+ * COMPRA nos relatórios (`isIncomeRefund`). O modal mostrava a lista de
  * categorias de receita para qualquer `type='income'`, então não havia como
  * pôr "Vestuário" no estorno de 164,25 do Mercado Livre (03/11/2026).
  */
@@ -57,6 +57,15 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn(), rp
 vi.mock("@/hooks/useCreditCards", () => ({ useCreditCards: () => ({ creditCards: [CARD] }) }));
 
 import { TransactionModal } from "@/components/modals/TransactionModal";
+import { supabase } from "@/integrations/supabase/client";
+
+// A busca das despesas candidatas à devolução (encadeia até `.limit`, que é thenable).
+function mockCandidatas() {
+  const chain: Record<string, unknown> = {};
+  for (const m of ["select", "eq", "order"]) chain[m] = () => chain;
+  chain.limit = () => Promise.resolve({ data: [], error: null });
+  vi.mocked(supabase.from).mockReturnValue(chain as never);
+}
 
 beforeAll(() => {
   Element.prototype.hasPointerCapture ??= () => false;
@@ -112,6 +121,7 @@ describe("TransactionModal — categoria do estorno de cartão", () => {
   });
 
   it("receita + estorno na CONTA continua com as de receita", async () => {
+    mockCandidatas();
     render(
       <TransactionModal
         open
@@ -123,5 +133,25 @@ describe("TransactionModal — categoria do estorno de cartão", () => {
 
     expect(await screen.findByText("Salário")).toBeInTheDocument();
     expect(screen.queryByText("Vestuário")).not.toBeInTheDocument();
+  });
+
+  it("devolução na CONTA vinculada a uma despesa usa as categorias de despesa", async () => {
+    mockCandidatas();
+    render(
+      <TransactionModal
+        open
+        onOpenChange={() => {}}
+        transaction={receita({
+          credit_card_id: null,
+          account_id: "conta-itau",
+          due_date: null,
+          refunded_transaction_id: "despesa-original",
+        })}
+      />,
+    );
+    await abrirCategorias();
+
+    expect(await screen.findByText("Vestuário")).toBeInTheDocument();
+    expect(screen.queryByText("Salário")).not.toBeInTheDocument();
   });
 });

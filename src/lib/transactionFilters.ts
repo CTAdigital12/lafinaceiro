@@ -21,6 +21,7 @@ export type TransactionFlags = {
   is_provisional?: boolean | null;
   status?: string | null;
   credit_card_id?: string | null;
+  refunded_transaction_id?: string | null;
 };
 
 /**
@@ -65,15 +66,24 @@ export function sumInvestmentContributions(
  * também não era receita (`isMonthlyIncome` recusa `is_refund`). Ficava
  * invisível, e a compra estornada continuava pesando como gasto.
  *
- * Só no CARTÃO, de propósito. Na conta a mesma forma NÃO quer dizer estorno:
- * a conciliação de conta (`AccountReconciliationModal`) grava como
- * receita+estorno TODA entrada do extrato por padrão — salário e PIX recebido
- * inclusive. Abater isso da despesa seria inventar economia. No cartão, um
- * crédito só pode ser estorno ou pagamento de fatura, e pagamento tem
- * `is_card_payment` (excluído em `isSettledExpense`).
+ * Na CONTA, a mesma forma NÃO quer dizer estorno por si só: a conciliação de
+ * conta (`AccountReconciliationModal`) grava como receita+estorno TODA entrada
+ * do extrato por padrão — salário e PIX recebido inclusive. Abater isso da
+ * despesa seria inventar economia. No cartão, um crédito só pode ser estorno ou
+ * pagamento de fatura, e pagamento tem `is_card_payment` (excluído em
+ * `isSettledExpense`).
+ *
+ * Na conta, o que prova que é devolução é o VÍNCULO explícito com a despesa
+ * (`refunded_transaction_id`): um PIX enviado e devolvido (R$ 6.000, 11/2026)
+ * ficava como despesa cheia + receita falsa. Com o vínculo, abate a despesa e
+ * sai da receita; o saldo da conta não muda (continua olhando só o `type`).
  */
-export function isCardIncomeRefund(t: TransactionFlags): boolean {
-  return t.type === 'income' && t.is_refund === true && !!t.credit_card_id;
+export function isIncomeRefund(t: TransactionFlags): boolean {
+  return (
+    t.type === 'income' &&
+    t.is_refund === true &&
+    (!!t.credit_card_id || !!t.refunded_transaction_id)
+  );
 }
 
 /**
@@ -86,7 +96,7 @@ export function isCardIncomeRefund(t: TransactionFlags): boolean {
  * Mercado Livre (03/11/2026). Os dois chamam esta função.
  */
 export function categoryKindFor(t: TransactionFlags): 'expense' | 'income' {
-  return t.type === 'expense' || isCardIncomeRefund(t) ? 'expense' : 'income';
+  return t.type === 'expense' || isIncomeRefund(t) ? 'expense' : 'income';
 }
 
 /**
@@ -94,7 +104,7 @@ export function categoryKindFor(t: TransactionFlags): 'expense' | 'income' {
  * pendente) e que não é transferência interna (pagamento de fatura) nem aporte
  * em investimento (`isInvestmentContribution`).
  *
- * Inclui o estorno de cartão gravado como receita (`isCardIncomeRefund`):
+ * Inclui o estorno de cartão gravado como receita (`isIncomeRefund`):
  * ele é lado-despesa, só que com sinal trocado, e as camadas acima já o
  * separam pelo `is_refund`.
  *
@@ -105,7 +115,7 @@ export function categoryKindFor(t: TransactionFlags): 'expense' | 'income' {
  */
 export function isSettledExpense(t: TransactionFlags): boolean {
   return (
-    (t.type === 'expense' || isCardIncomeRefund(t)) &&
+    (t.type === 'expense' || isIncomeRefund(t)) &&
     !t.is_card_payment &&
     !t.is_investment_contribution &&
     !t.is_provisional &&
