@@ -18,6 +18,8 @@ import { TransactionHistory } from "@/components/investments/TransactionHistory"
 import { OperationModal } from "@/components/investments/OperationModal";
 import { UpdatePricesModal } from "@/components/investments/UpdatePricesModal";
 import { AssetModal } from "@/components/investments/AssetModal";
+import { InvestmentEngine } from "@/components/investments/InvestmentEngine";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { InstitutionsList } from "@/components/investments/InstitutionsList";
 import { useInvestments, InvestmentTransaction } from "@/hooks/useInvestments";
 import { useInstitutions } from "@/hooks/useInstitutions";
@@ -200,6 +202,17 @@ export default function Investments() {
         </div>
       </div>
 
+      <Tabs defaultValue="carteira" className="space-y-6">
+        <TabsList>
+          <TabsTrigger value="carteira">Carteira</TabsTrigger>
+          <TabsTrigger value="motor">Motor de investimentos</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="motor" className="space-y-6">
+          <InvestmentEngine assets={assets} />
+        </TabsContent>
+
+        <TabsContent value="carteira" className="space-y-6">
       {/* Summary Cards */}
       <InvestmentSummaryCards
         totalPatrimony={totalPatrimony}
@@ -235,6 +248,9 @@ export default function Investments() {
         onEdit={handleEditOperation}
         onDelete={setDeletingOperation}
       />
+
+        </TabsContent>
+      </Tabs>
 
       {/* Modals */}
       <OperationModal

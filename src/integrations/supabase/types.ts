@@ -287,6 +287,7 @@ export type Database = {
           created_at: string
           current_balance: number | null
           current_price: number
+          fixed_income_kind: string | null
           id: string
           institution_id: string | null
           liquidity: string | null
@@ -305,6 +306,7 @@ export type Database = {
           created_at?: string
           current_balance?: number | null
           current_price?: number
+          fixed_income_kind?: string | null
           id?: string
           institution_id?: string | null
           liquidity?: string | null
@@ -323,6 +325,7 @@ export type Database = {
           created_at?: string
           current_balance?: number | null
           current_price?: number
+          fixed_income_kind?: string | null
           id?: string
           institution_id?: string | null
           liquidity?: string | null
@@ -370,6 +373,33 @@ export type Database = {
           icon?: string | null
           id?: string
           name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      investment_targets: {
+        Row: {
+          asset_class: string
+          created_at: string
+          id: string
+          target_pct: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          asset_class: string
+          created_at?: string
+          id?: string
+          target_pct: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          asset_class?: string
+          created_at?: string
+          id?: string
+          target_pct?: number
           updated_at?: string
           user_id?: string
         }

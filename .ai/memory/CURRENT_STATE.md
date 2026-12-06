@@ -3,7 +3,7 @@
 > Atualize em PR. Declare apenas o que foi verificado; não presuma o que está em outra branch.
 
 - **Referência:** `main` em `7aa1414` (merge do PR #143). Kit Dev Memory idêntico a `gestor-de-ia@29f809b`.
-- **Última atualização:** 2026-11-21 (branch `feat/aplicacao-vincula-debito-existente`, sobre `main` em `5231a2b`).
+- **Última atualização:** 2026-12-06 (branch `feat/motor-investimentos`, sobre `main` em `9ff44ed`).
 
 ## Verificado
 - Kit Dev Memory instalado (PR #139). Ver [ADR-0001](decisions/ADR-0001-adocao-dev-memory.md). Os arquivos do kit são
@@ -39,7 +39,12 @@
   `20261120120000` aplicada e conferida por sonda em 2026-11-20 (7/7); os 11 débitos do título de capitalização
   marcados como aporte; regra "CAP PIC" marcando Aporte; ativo cadastrado como "Título de Capitalização".
 
+- **Motor de investimentos, parte 1** ([ADR-0006](decisions/ADR-0006-motor-de-investimentos-por-classe.md)): aba
+  "Motor de investimentos" em `/investments` (divisão por classe contra a meta, aporte do mês, 3 exemplos de ativo por
+  classe). Migrações `20261206120000` e `20261206130000` aplicadas e conferidas em 2026-12-06; ativos reclassificados.
+
 ## Pendente
+- **Motor de investimentos:** cotações, indicadores (BCB/Focus) e projeção de rentabilidade ficam para PRs seguintes.
 - **Aporte em investimento** ([ADR-0003](decisions/ADR-0003-aporte-em-investimento-nao-e-despesa.md)): validar na
   tela o vínculo da aplicação ao débito do extrato (branch `feat/aplicacao-vincula-debito-existente`).
 - [ISSUE-0001](known-issues/ISSUE-0001-leituras-sem-paginacao.md): 7 leituras de `transactions` a paginar ou justificar,

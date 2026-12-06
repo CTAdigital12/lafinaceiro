@@ -31,11 +31,14 @@ import { Label } from "@/components/ui/label";
 import { InvestmentAsset, assetTypeLabel, selectableTypesFor, usesTotalBalancePricing } from "@/hooks/useInvestments";
 import { InvestmentInstitution } from "@/hooks/useInstitutions";
 import { resolveTicker } from "@/lib/investments/assetTicker";
+import { FIXED_INCOME_KINDS, FIXED_INCOME_KIND_LABELS } from "@/lib/investments/allocation";
 import { assetFormSchema as formSchema, type AssetFormValues } from "@/lib/investments/assetFormSchema";
 
 type FormValues = AssetFormValues;
 
-export interface AssetModalFormData extends FormValues {
+export interface AssetModalFormData extends Omit<FormValues, "fixed_income_kind"> {
+  /** `null` limpa o subtipo; só renda fixa tem subtipo. */
+  fixed_income_kind?: string | null;
   calculated_quantity?: number;
   calculated_average_price?: number;
   pricing_method?: "unit_price" | "total_balance";
@@ -71,6 +74,7 @@ export function AssetModal({
       maturity_date: "",
       yield_info: "",
       liquidity: "",
+      fixed_income_kind: "none",
       initial_quantity: undefined,
       initial_value: undefined,
       applied_value: undefined,
@@ -133,6 +137,7 @@ export function AssetModal({
         maturity_date: asset.maturity_date || "",
         yield_info: asset.yield_info || "",
         liquidity: asset.liquidity || "",
+        fixed_income_kind: asset.fixed_income_kind || "none",
         initial_quantity: isFixed ? undefined : (asset.quantity || undefined),
         initial_value: undefined,
         applied_value: isFixed ? (asset.quantity * asset.average_price) : undefined,
@@ -150,6 +155,7 @@ export function AssetModal({
         maturity_date: "",
         yield_info: "",
         liquidity: "",
+        fixed_income_kind: "none",
         initial_quantity: undefined,
         initial_value: undefined,
         applied_value: undefined,
@@ -199,6 +205,10 @@ export function AssetModal({
       maturity_date: values.maturity_date || undefined,
       yield_info: values.yield_info || undefined,
       liquidity: values.liquidity || undefined,
+      fixed_income_kind:
+        values.asset_type === "renda_fixa" && values.fixed_income_kind && values.fixed_income_kind !== "none"
+          ? values.fixed_income_kind
+          : null,
       calculated_quantity,
       calculated_average_price,
       pricing_method,
@@ -315,6 +325,34 @@ export function AssetModal({
 
                     {(assetType === "renda_fixa" || assetType === "fundos") && (
                       <>
+                        {assetType === "renda_fixa" && (
+                          <FormField
+                            control={form.control}
+                            name="fixed_income_kind"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Subtipo</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value || "none"}>
+                                  <FormControl>
+                                    <SelectTrigger>
+                                      <SelectValue placeholder="Selecione" />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    <SelectItem value="none">Não classificado (conta como Tesouro/CDB)</SelectItem>
+                                    {FIXED_INCOME_KINDS.map((k) => (
+                                      <SelectItem key={k} value={k}>
+                                        {FIXED_INCOME_KIND_LABELS[k]}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        )}
+
                         {assetType === "renda_fixa" && (
                           <FormField
                             control={form.control}

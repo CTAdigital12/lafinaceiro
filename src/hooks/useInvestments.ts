@@ -45,17 +45,15 @@ export interface InvestmentAsset {
   current_balance: number;
   yield_info: string | null;
   liquidity: string | null;
+  /** Subtipo de renda fixa (tesouro, cdb, lci, lca). null = não classificado. */
+  fixed_income_kind: string | null;
   created_at: string;
   updated_at: string;
 }
 
-// Helper to get the patrimony value of an asset
-export const getAssetPatrimony = (asset: InvestmentAsset): number => {
-  if (asset.pricing_method === "total_balance") {
-    return asset.current_balance || 0;
-  }
-  return asset.quantity * asset.current_price;
-};
+// Valor atual do ativo: a regra mora em lib/ (ver assetPatrimony.ts); re-exportada porque as telas já a importam daqui.
+import { getAssetPatrimony } from "@/lib/investments/assetPatrimony";
+export { getAssetPatrimony };
 
 // Helper to get the applied value of an asset
 export const getAssetAppliedValue = (asset: InvestmentAsset): number => {
@@ -100,6 +98,7 @@ export type NovoAtivo = Omit<
   | "current_balance"
   | "yield_info"
   | "liquidity"
+  | "fixed_income_kind"
 > & {
   institution_id?: string | null;
   maturity_date?: string | null;
@@ -107,6 +106,7 @@ export type NovoAtivo = Omit<
   current_balance?: number;
   yield_info?: string | null;
   liquidity?: string | null;
+  fixed_income_kind?: string | null;
 };
 
 /**
