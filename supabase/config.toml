@@ -21,6 +21,11 @@ verify_jwt = true
 [functions.add-member]
 verify_jwt = true
 
+# Indicadores públicos do BCB (Selic, CDI, IPCA, Focus). Sem dado do usuário;
+# JWT exigido só para não virar proxy aberto.
+[functions.bcb-indicators]
+verify_jwt = true
+
 # 2FA / MFA recovery flow (feature/mfa-totp).
 # Both functions re-validate the JWT internally and additionally enforce
 # AAL claims:
