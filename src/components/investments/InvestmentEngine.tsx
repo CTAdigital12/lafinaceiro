@@ -24,11 +24,13 @@ import { TargetsDialog } from "./TargetsDialog";
 
 interface Props {
   assets: InvestmentAsset[];
+  onApplyPrices?: (updates: { id: string; current_price: number }[]) => void;
+  applyingPrices?: boolean;
 }
 
 const pct = (n: number) => `${n.toFixed(n % 1 === 0 ? 0 : 1)}%`;
 
-export function InvestmentEngine({ assets }: Props) {
+export function InvestmentEngine({ assets, onApplyPrices, applyingPrices }: Props) {
   const { targets, saved, isLoading, saveTargets } = useInvestmentTargets();
   const [contribution, setContribution] = useState<number | undefined>(undefined);
   const [targetsOpen, setTargetsOpen] = useState(false);
@@ -190,7 +192,7 @@ export function InvestmentEngine({ assets }: Props) {
         </Card>
       </div>
 
-      <QuotesCard assets={assets} />
+      <QuotesCard assets={assets} onApplyPrices={onApplyPrices} applying={applyingPrices} />
 
       <ProjectionCard totals={totals} targets={targets} indicators={ind} />
 
