@@ -16,6 +16,8 @@ export const assetFormSchema = z.object({
   maturity_date: z.string().optional(),
   yield_info: z.string().optional(),
   liquidity: z.string().optional(),
+  // Subtipo de renda fixa (tesouro/cdb/lci/lca); "none" = não classificado.
+  fixed_income_kind: z.string().optional(),
   // Variable income fields
   initial_quantity: z.coerce.number().min(0).optional(),
   initial_value: z.coerce.number().min(0).optional(),

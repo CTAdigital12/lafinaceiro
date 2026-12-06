@@ -296,6 +296,14 @@ Regras automáticas para categorizar transações importadas.
 
 ---
 
+**Motor de investimentos (ADR-0006):** `investment_assets.fixed_income_kind` (TEXT, nulo; `tesouro`, `cdb`, `lci`
+ou `lca`; só renda fixa; nulo conta como Tesouro/CDB). Tabela `investment_targets` (`user_id`, `asset_class`,
+`target_pct`, único por `user_id` + `asset_class`; classes `acoes`, `tesouro_cdb`, `lci_lca`, `fiis`, `fundos`,
+`capitalizacao`, `cripto`, `saldo`), com policies de conta única e `require_aal2`. A soma das metas (100%) é validada
+no app, não no banco. Lógica em `src/lib/investments/allocation.ts`.
+
+---
+
 ### 2.11 Tabela: `profiles`
 
 | Campo | Tipo | Descrição |
