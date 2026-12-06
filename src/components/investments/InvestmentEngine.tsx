@@ -18,6 +18,7 @@ import {
 } from "@/lib/investments/allocation";
 import { useMarketIndicators } from "@/hooks/useMarketIndicators";
 import { focusFor, formatIsoDate, formatRate } from "@/lib/investments/marketIndicators";
+import { ProjectionCard } from "./ProjectionCard";
 import { TargetsDialog } from "./TargetsDialog";
 
 interface Props {
@@ -187,6 +188,8 @@ export function InvestmentEngine({ assets }: Props) {
           </CardContent>
         </Card>
       </div>
+
+      <ProjectionCard totals={totals} targets={targets} indicators={ind} />
 
       <TargetsDialog
         open={targetsOpen}
