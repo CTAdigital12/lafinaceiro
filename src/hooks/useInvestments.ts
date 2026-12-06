@@ -13,6 +13,7 @@ import { validateLinkCandidate } from "@/lib/investments/linkCandidate";
 import { AUTO_CREATED_PREFIX, isAutoCreatedLinkedTransaction } from "@/lib/investments/linkedTransaction";
 import { UNLINKED_TRANSACTIONS_KEY } from "@/hooks/useUnlinkedIncomes";
 import { assetTypeLabel, type AssetType } from "@/lib/investments/assetTypes";
+import { writeFailure } from "@/lib/investments/priceUpdates";
 
 export type PricingMethod = "unit_price" | "total_balance";
 
@@ -708,20 +709,27 @@ export function useInvestments() {
   // Bulk update prices (supports both unit_price and total_balance)
   const updatePrices = useMutation({
     mutationFn: async (updates: { id: string; current_price?: number; current_balance?: number }[]) => {
-      const promises = updates.map((update) => {
-        const updateData: { current_price?: number; current_balance?: number } = {};
-        if (update.current_price !== undefined) {
-          updateData.current_price = update.current_price;
-        }
-        if (update.current_balance !== undefined) {
-          updateData.current_balance = update.current_balance;
-        }
-        return supabase
-          .from("investment_assets")
-          .update(updateData)
-          .eq("id", update.id);
-      });
-      await Promise.all(promises);
+      const results = await Promise.all(
+        updates.map(async (update) => {
+          const updateData: { current_price?: number; current_balance?: number } = {};
+          if (update.current_price !== undefined) {
+            updateData.current_price = update.current_price;
+          }
+          if (update.current_balance !== undefined) {
+            updateData.current_balance = update.current_balance;
+          }
+          // `.select("id")` devolve as linhas alteradas: sem ele, uma regra de
+          // segurança que filtra a linha parece sucesso.
+          const { data, error } = await supabase
+            .from("investment_assets")
+            .update(updateData)
+            .eq("id", update.id)
+            .select("id");
+          return { error: error?.message ?? null, rows: data?.length ?? 0 };
+        }),
+      );
+      const failure = writeFailure(results);
+      if (failure) throw new Error(failure);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["investment_assets"] });

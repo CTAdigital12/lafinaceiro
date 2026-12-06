@@ -209,7 +209,7 @@ export default function Investments() {
         </TabsList>
 
         <TabsContent value="motor" className="space-y-6">
-          <InvestmentEngine assets={assets} />
+          <InvestmentEngine assets={assets} onApplyPrices={(u) => updatePrices.mutate(u)} applyingPrices={updatePrices.isPending} />
         </TabsContent>
 
         <TabsContent value="carteira" className="space-y-6">
