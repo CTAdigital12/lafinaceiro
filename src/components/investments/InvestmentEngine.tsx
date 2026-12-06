@@ -16,6 +16,8 @@ import {
   targetsAreValid,
   totalsByClass,
 } from "@/lib/investments/allocation";
+import { useMarketIndicators } from "@/hooks/useMarketIndicators";
+import { focusFor, formatIsoDate, formatRate } from "@/lib/investments/marketIndicators";
 import { TargetsDialog } from "./TargetsDialog";
 
 interface Props {
@@ -28,6 +30,8 @@ export function InvestmentEngine({ assets }: Props) {
   const { targets, saved, isLoading, saveTargets } = useInvestmentTargets();
   const [contribution, setContribution] = useState<number | undefined>(undefined);
   const [targetsOpen, setTargetsOpen] = useState(false);
+  const { data: ind, isLoading: indLoading, isError: indError } = useMarketIndicators();
+  const nextYear = new Date().getFullYear() + 1;
 
   const totals = useMemo(() => totalsByClass(assets), [assets]);
   const rows = useMemo(() => positions(totals, targets), [totals, targets]);
@@ -49,6 +53,39 @@ export function InvestmentEngine({ assets }: Props) {
         Sugestões por classe de ativo, calculadas com as suas metas e o que você já tem. Os exemplos de ativos
         são uma lista fixa, sem análise de mercado. Isto não é recomendação de investimento.
       </p>
+
+      <Card className="border-border/50">
+        <CardHeader>
+          <CardTitle className="text-lg">Indicadores do Banco Central</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {indLoading ? (
+            <p className="text-sm text-muted-foreground">Carregando…</p>
+          ) : indError || !ind ? (
+            <p className="text-sm text-muted-foreground">Indicadores indisponíveis agora. O motor funciona sem eles.</p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                { label: "Selic meta", r: ind.selic, v: ind.selic && formatRate(ind.selic.value), d: ind.selic?.date },
+                { label: "CDI", r: ind.cdi, v: ind.cdi && formatRate(ind.cdi.value), d: ind.cdi?.date },
+                { label: "IPCA 12 meses", r: ind.ipca12m, v: ind.ipca12m && formatRate(ind.ipca12m.value), d: ind.ipca12m?.date },
+                {
+                  label: `IPCA esperado ${nextYear} (Focus)`,
+                  r: focusFor(ind.focus.ipca, nextYear),
+                  v: focusFor(ind.focus.ipca, nextYear) !== null && formatRate(focusFor(ind.focus.ipca, nextYear)!),
+                  d: ind.focus.ipca?.date,
+                },
+              ].map((i) => (
+                <div key={i.label} className="rounded-md border border-border bg-muted/30 px-3 py-2">
+                  <div className="text-xs text-muted-foreground">{i.label}</div>
+                  <div className="text-base font-bold text-foreground">{i.v || "indisponível"}</div>
+                  {i.d && <div className="text-[11px] text-muted-foreground">em {formatIsoDate(i.d)}</div>}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="border-border/50">

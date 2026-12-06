@@ -1,0 +1,60 @@
+/**
+ * Indicadores do Banco Central devolvidos pela edge function `bcb-indicators`.
+ * Lógica pura: não importa hook nem o cliente do Supabase.
+ *
+ * O contrato espelha `supabase/functions/_shared/bcb.ts`; a edge function é o
+ * lado que valida, aqui só se confere a forma de novo antes de mostrar.
+ */
+export interface Reading {
+  date: string;
+  value: number;
+}
+export interface FocusYear {
+  year: number;
+  median: number;
+}
+export interface FocusReading {
+  date: string;
+  years: FocusYear[];
+}
+export interface MarketIndicators {
+  selic: Reading | null;
+  cdi: Reading | null;
+  ipca12m: Reading | null;
+  focus: { ipca: FocusReading | null; selic: FocusReading | null };
+  fetchedAt: string;
+}
+
+const isReading = (r: unknown): r is Reading =>
+  !!r && typeof (r as Reading).date === "string" && Number.isFinite((r as Reading).value);
+
+const asFocus = (f: unknown): FocusReading | null => {
+  const x = f as FocusReading | null;
+  if (!x || typeof x.date !== "string" || !Array.isArray(x.years)) return null;
+  const years = x.years.filter((y) => Number.isInteger(y?.year) && Number.isFinite(y?.median));
+  return years.length ? { date: x.date, years } : null;
+};
+
+/** Aceita só o que tem a forma esperada; o resto vira null (a tela mostra "indisponível"). */
+export function normalizeIndicators(raw: unknown): MarketIndicators | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const focus = (r.focus ?? {}) as Record<string, unknown>;
+  return {
+    selic: isReading(r.selic) ? r.selic : null,
+    cdi: isReading(r.cdi) ? r.cdi : null,
+    ipca12m: isReading(r.ipca12m) ? r.ipca12m : null,
+    focus: { ipca: asFocus(focus.ipca), selic: asFocus(focus.selic) },
+    fetchedAt: typeof r.fetchedAt === "string" ? r.fetchedAt : "",
+  };
+}
+
+/** "13,75% a.a." — pt-BR, 2 casas. */
+export const formatRate = (v: number) => `${v.toFixed(2).replace(".", ",")}% a.a.`;
+
+/** "2026-12-08" -> "08/12/2026". */
+export const formatIsoDate = (iso: string) => iso.split("-").reverse().join("/");
+
+/** Mediana do Focus de um ano, ou null se a pesquisa não trouxe esse ano. */
+export const focusFor = (f: FocusReading | null, year: number): number | null =>
+  f?.years.find((y) => y.year === year)?.median ?? null;
