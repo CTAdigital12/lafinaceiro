@@ -37,3 +37,8 @@ verify_jwt = true
 
 [functions.mfa-recovery-verify]
 verify_jwt = true
+
+# Cotações da B3 via brapi.dev. A chave BRAPI_TOKEN fica só no servidor; JWT
+# exigido e limite de tickers por chamada evitam proxy aberto.
+[functions.brapi-quotes]
+verify_jwt = true
