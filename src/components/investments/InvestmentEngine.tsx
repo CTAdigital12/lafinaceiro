@@ -20,6 +20,7 @@ import { useMarketIndicators } from "@/hooks/useMarketIndicators";
 import { focusFor, formatIsoDate, formatRate } from "@/lib/investments/marketIndicators";
 import { QuotesCard } from "./QuotesCard";
 import { ProjectionCard } from "./ProjectionCard";
+import { ClaudeBriefCard } from "./ClaudeBriefCard";
 import { TargetsDialog } from "./TargetsDialog";
 
 interface Props {
@@ -195,6 +196,8 @@ export function InvestmentEngine({ assets, onApplyPrices, applyingPrices }: Prop
       <QuotesCard assets={assets} onApplyPrices={onApplyPrices} applying={applyingPrices} />
 
       <ProjectionCard totals={totals} targets={targets} indicators={ind} />
+
+      <ClaudeBriefCard positions={rows} indicators={ind} loading={indLoading} />
 
       <TargetsDialog
         open={targetsOpen}
