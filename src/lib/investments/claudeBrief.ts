@@ -7,14 +7,21 @@
  * pessoal — por isso a função lê apenas `cls`, `currentPct` e `targetPct`.
  */
 import { ALLOCATION_CLASS_LABELS, type ClassPosition } from "./allocation";
-import { focusFor, formatIsoDate, type MarketIndicators, type Reading } from "./marketIndicators";
+import {
+  focusFor,
+  formatIsoDate,
+  ipcaPeriod,
+  selicDate,
+  type MarketIndicators,
+  type Reading,
+} from "./marketIndicators";
 
 export type BriefPosition = Pick<ClassPosition, "cls" | "currentPct" | "targetPct">;
 
 const pct = (n: number, digits = 1) => `${n.toFixed(digits).replace(".", ",")}%`;
 
-const reading = (label: string, r: Reading | null | undefined) =>
-  r ? `- ${label}: ${pct(r.value, 2)} (em ${formatIsoDate(r.date)})` : `- ${label}: indisponível`;
+const reading = (label: string, r: Reading | null | undefined, when: (iso: string) => string) =>
+  r ? `- ${label}: ${pct(r.value, 2)} (${when(r.date)})` : `- ${label}: indisponível`;
 
 function focusLines(ind: MarketIndicators | null | undefined, year: number): string[] {
   return (["ipca", "selic"] as const).map((key) => {
@@ -43,9 +50,9 @@ export function buildClaudeBrief(
     `Hoje é ${date}. Sou investidor pessoa física no Brasil e quero uma análise do mercado para as classes da minha carteira.`,
     "",
     "## Indicadores (Banco Central)",
-    reading("Selic meta, ao ano", indicators?.selic),
-    reading("CDI, ao ano", indicators?.cdi),
-    reading("IPCA acumulado em 12 meses", indicators?.ipca12m),
+    reading("Selic meta, ao ano", indicators?.selic, (d) => `vigente em ${selicDate(d, today)}`),
+    reading("CDI, ao ano", indicators?.cdi, (d) => `em ${formatIsoDate(d)}`),
+    reading("IPCA acumulado", indicators?.ipca12m, ipcaPeriod),
     ...focusLines(indicators, today.getFullYear()),
     "",
     "## Minha carteira (percentual atual e meta por classe)",
@@ -55,14 +62,16 @@ export function buildClaudeBrief(
     ),
     "",
     "## O que eu quero",
-    "1. Pesquise na web as notícias e decisões recentes que afetam essas classes. Prefira Banco Central, Tesouro Nacional, CVM, B3 e jornais de economia reconhecidos.",
+    "1. Pesquise na web as notícias e decisões recentes que afetam essas classes.",
     "2. Para cada classe, diga o que mudou, o que isso significa e quais são os riscos.",
     "3. Compare o cenário com as minhas metas e diga se há motivo para revê-las, com argumentos a favor e contra.",
     "4. Ao falar de rentabilidade, mostre sempre o ganho real, descontado o IPCA, e considere impostos e liquidez.",
     "",
     "## Regras",
     "- Analise por classe de ativo. Não indique ações, fundos, títulos ou emissores específicos.",
+    "- Use como fonte só órgãos oficiais (Banco Central, IBGE, Tesouro Nacional, Receita Federal, CVM, Susep, B3, Câmara, Senado) ou grandes veículos de economia. Não use blogs, agregadores nem sites que você não reconheça.",
     "- Cite a fonte de cada afirmação, com link e data. Separe fato de opinião.",
+    "- Se uma informação só aparecer fora dessas fontes, deixe-a de fora ou avise que não foi confirmada.",
     "- Se não encontrar informação confiável ou recente, diga isso. Não estime números sem avisar.",
     "- Se algum indicador acima estiver diferente do que você encontrar, aponte a diferença.",
   ].join("\n");

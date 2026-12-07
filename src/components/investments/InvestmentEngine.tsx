@@ -17,7 +17,7 @@ import {
   totalsByClass,
 } from "@/lib/investments/allocation";
 import { useMarketIndicators } from "@/hooks/useMarketIndicators";
-import { focusFor, formatIsoDate, formatRate } from "@/lib/investments/marketIndicators";
+import { focusFor, formatIsoDate, formatRate, ipcaPeriod, selicDate } from "@/lib/investments/marketIndicators";
 import { QuotesCard } from "./QuotesCard";
 import { ProjectionCard } from "./ProjectionCard";
 import { ClaudeBriefCard } from "./ClaudeBriefCard";
@@ -71,20 +71,20 @@ export function InvestmentEngine({ assets, onApplyPrices, applyingPrices }: Prop
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {[
-                { label: "Selic meta", r: ind.selic, v: ind.selic && formatRate(ind.selic.value), d: ind.selic?.date },
-                { label: "CDI", r: ind.cdi, v: ind.cdi && formatRate(ind.cdi.value), d: ind.cdi?.date },
-                { label: "IPCA 12 meses", r: ind.ipca12m, v: ind.ipca12m && formatRate(ind.ipca12m.value), d: ind.ipca12m?.date },
+                { label: "Selic meta", r: ind.selic, v: ind.selic && formatRate(ind.selic.value), d: ind.selic && `vigente em ${selicDate(ind.selic.date, new Date())}` },
+                { label: "CDI", r: ind.cdi, v: ind.cdi && formatRate(ind.cdi.value), d: ind.cdi && `em ${formatIsoDate(ind.cdi.date)}` },
+                { label: "IPCA 12 meses", r: ind.ipca12m, v: ind.ipca12m && formatRate(ind.ipca12m.value), d: ind.ipca12m && ipcaPeriod(ind.ipca12m.date) },
                 {
                   label: `IPCA esperado ${nextYear} (Focus)`,
                   r: focusFor(ind.focus.ipca, nextYear),
                   v: focusFor(ind.focus.ipca, nextYear) !== null && formatRate(focusFor(ind.focus.ipca, nextYear)!),
-                  d: ind.focus.ipca?.date,
+                  d: ind.focus.ipca && `em ${formatIsoDate(ind.focus.ipca.date)}`,
                 },
               ].map((i) => (
                 <div key={i.label} className="rounded-md border border-border bg-muted/30 px-3 py-2">
                   <div className="text-xs text-muted-foreground">{i.label}</div>
                   <div className="text-base font-bold text-foreground">{i.v || "indisponível"}</div>
-                  {i.d && <div className="text-[11px] text-muted-foreground">em {formatIsoDate(i.d)}</div>}
+                  {i.d && <div className="text-[11px] text-muted-foreground">{i.d}</div>}
                 </div>
               ))}
             </div>
