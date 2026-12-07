@@ -55,6 +55,28 @@ export const formatRate = (v: number) => `${v.toFixed(2).replace(".", ",")}% a.a
 /** "2026-12-08" -> "08/12/2026". */
 export const formatIsoDate = (iso: string) => iso.split("-").reverse().join("/");
 
+const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/**
+ * IPCA em 12 meses: o BC data a leitura no dia 1º do mês de referência, então
+ * "2026-10-01" é o acumulado até outubro, não um número daquele dia.
+ */
+export const ipcaPeriod = (iso: string) => {
+  const [year, month] = iso.split("-");
+  return `12 meses até ${MONTHS[Number(month) - 1]}/${year}`;
+};
+
+/**
+ * Selic meta: o BC preenche a série até a próxima reunião do Copom, então a
+ * última leitura pode ter data futura. A taxa mostrada é a que vale hoje.
+ */
+export const selicDate = (iso: string, today: Date) => {
+  const local = [today.getFullYear(), today.getMonth() + 1, today.getDate()]
+    .map((n) => String(n).padStart(2, "0"))
+    .join("-");
+  return formatIsoDate(iso < local ? iso : local);
+};
+
 /** Mediana do Focus de um ano, ou null se a pesquisa não trouxe esse ano. */
 export const focusFor = (f: FocusReading | null, year: number): number | null =>
   f?.years.find((y) => y.year === year)?.median ?? null;

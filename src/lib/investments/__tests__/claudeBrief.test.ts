@@ -9,7 +9,7 @@ const totals = (over: Partial<ClassTotals> = {}): ClassTotals =>
 const indicators: MarketIndicators = {
   selic: { date: "2026-12-08", value: 13.75 },
   cdi: { date: "2026-12-04", value: 13.65 },
-  ipca12m: { date: "2026-11-01", value: 4.63 },
+  ipca12m: { date: "2026-10-01", value: 4.63 },
   focus: {
     ipca: { date: "2026-11-27", years: [{ year: 2026, median: 5.1715 }, { year: 2027, median: 5.1885 }] },
     selic: null,
@@ -39,7 +39,9 @@ describe("buildClaudeBrief", () => {
   });
 
   it("mostra os indicadores com data", () => {
-    expect(text).toContain("- Selic meta, ao ano: 13,75% (em 08/12/2026)");
+    expect(text).toContain("- Selic meta, ao ano: 13,75% (vigente em 07/12/2026)");
+    expect(text).toContain("- CDI, ao ano: 13,65% (em 04/12/2026)");
+    expect(text).toContain("- IPCA acumulado: 4,63% (12 meses até out/2026)");
     expect(text).toContain("(Focus de 27/11/2026): 2026: 5,17%; 2027: 5,19%");
   });
 
@@ -53,6 +55,7 @@ describe("buildClaudeBrief", () => {
   it("pede análise por classe, com fontes e ganho real", () => {
     expect(text).toContain("Não indique ações, fundos, títulos ou emissores específicos.");
     expect(text).toContain("Cite a fonte");
+    expect(text).toContain("Não use blogs, agregadores");
     expect(text).toContain("ganho real, descontado o IPCA");
   });
 
