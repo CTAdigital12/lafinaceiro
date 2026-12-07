@@ -1,0 +1,45 @@
+---
+id: ADR-0007
+type: decision
+title: Análise de mercado por IA começa como texto copiado para o Claude, sem API e sem valores da carteira
+status: proposed
+created_at: 2026-12-07
+reviewed_at: null
+owner: gabriel
+scope: project
+files:
+  - src/lib/investments/claudeBrief.ts
+  - src/components/investments/ClaudeBriefCard.tsx
+deps: []
+related_prs: []
+supersedes: []
+review_required: false
+---
+
+## Contexto
+Pedido: uma IA que analise o mercado e traga insights de investimento. A ADR-0006 já limitava a IA a explicar
+números calculados e descartava indicação de ativo.
+
+## Decisão
+1. O app **não chama IA** para isso: monta um texto que o usuário vê, copia e cola no Claude, onde a busca na web é
+   feita.
+2. O texto leva só indicadores públicos, percentual atual e meta por classe. Nenhum valor em reais, nome de ativo,
+   instituição ou dado pessoal; um teste cobre a ausência de valores.
+3. O pedido é por classe de ativo, com fonte e data para cada afirmação e ganho real (descontado o IPCA).
+
+## Alternativas consideradas
+- API do Claude numa Edge Function, com busca na web: relatório dentro do app, mas exige chave e custo por uso. Fica
+  como próximo passo se a análise se mostrar útil; reaproveita o mesmo roteiro.
+- Conector (MCP) para o Claude ler os dados do app: abre acesso externo a dados financeiros e precisa respeitar o 2FA.
+- Gemini, já usado na leitura de faturas: o usuário preferiu o Claude.
+
+## Consequências
+- Sem custo de API, segredo novo ou deploy de função; a qualidade da resposta não é verificada pelo app.
+- A regra "por classe" é um pedido no texto, não uma garantia do que o modelo responde.
+
+## Evidências
+- Testes: `src/lib/investments/__tests__/claudeBrief.test.ts`; suíte 958/958, typecheck e lint limpos em 2026-12-07.
+- Não verificado: a tela, a cópia no navegador e a qualidade da resposta do Claude.
+
+## Revisão / obsolescência
+Revisar se a análise passar a rodar por API ou se o texto passar a levar outros dados.
