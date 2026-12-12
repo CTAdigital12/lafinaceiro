@@ -68,6 +68,35 @@ describe("buildClaudeBrief", () => {
     expect(text).toContain("Rentabilidade passada não garante a futura");
   });
 
+  it("trata desvio menor que 2 pontos como na meta", () => {
+    const near = buildClaudeBrief(
+      [{ cls: "tesouro_cdb", currentPct: 23.7, targetPct: 25 }],
+      indicators,
+      today,
+    );
+    expect(near).toContain("atual 23,7%, meta 25,0% (praticamente na meta)");
+    expect(near).not.toContain("1,3% abaixo da meta");
+  });
+
+  it("pede regras de cálculo: IPCA esperado, IR do horizonte e conta à mostra", () => {
+    expect(text).toContain("deflacione pelo IPCA esperado do Focus");
+    expect(text).toContain("acima de 720 dias: 15%");
+    expect(text).toContain("Mostre a conta");
+    expect(text).toContain("nem invente um");
+  });
+
+  it("pede comparação LCI/LCA × CDB, saída das classes acima da meta e divergências", () => {
+    expect(text).toContain("a partir de quantos % do CDI uma LCI/LCA compensa");
+    expect(text).toContain("não suponha qual produto eu tenho");
+    expect(text).toContain("Divergências e incertezas");
+  });
+
+  it("marca dado defasado, exige relatório completo e resumo conferido", () => {
+    expect(text).toContain("\"defasado\" qualquer dado com mais de 90 dias");
+    expect(text).toContain("Nunca abandone o relatório");
+    expect(text).toContain("confira cada número dele com elas");
+  });
+
   it("não manda o modelo evitar ativos específicos nem envia os que o usuário tem", () => {
     expect(text).not.toContain("Não indique ações");
   });

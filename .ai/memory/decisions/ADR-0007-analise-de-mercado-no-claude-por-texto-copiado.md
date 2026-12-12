@@ -31,6 +31,13 @@ números calculados e descartava indicação de ativo.
    da meta), com histórico de rentabilidade nominal e real, comparativo com benchmark, custos, liquidez, tributação e
    riscos, em tabelas. A restrição de privacidade vale só para a ENTRADA (continua sem valores, ativos que o usuário
    tem ou dados pessoais). A saída é análise para o usuário decidir, e o motor do app segue sugerindo por classe.
+5. **Revisão de 2026-12-11 (regras de qualidade):** comparando a resposta de quatro assistentes ao mesmo texto, o roteiro
+   passou a exigir: deflator pelo IPCA esperado (Focus) em taxa futura; IR do horizonte (15% acima de 720 dias), dito na
+   resposta; conta à mostra; dado com mais de 90 dias marcado "defasado"; seção de divergências entre fontes; taxa
+   mínima de LCI/LCA contra CDB; checklist de saída para classes acima da meta; relatório sempre completo; e desvio
+   menor que 2 pontos tratado como "na meta". Nenhum valor em reais de patrimônio ou aporte (um assistente inventou
+   valores de exemplo). O histórico de 3, 5 e 10 anos continuou vazio em todos que respeitaram a regra de fontes: o
+   caminho previsto é o app calcular esse histórico com dados públicos (brapi, BCB, Tesouro Transparente) e enviar pronto.
 
 ## Alternativas consideradas
 - API do Claude numa Edge Function, com busca na web: relatório dentro do app, mas exige chave e custo por uso. Fica
