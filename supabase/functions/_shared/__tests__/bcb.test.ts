@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { brDateToIso, focusUrl, parseFocus, parseSgsLatest, sgsUrl } from "../bcb.ts";
+import { brDateToIso, focusUrl, parseFocus, parseSgsLatest, parseSgsMonthly, sgsFromYearUrl, sgsUrl } from "../bcb.ts";
 
 describe("brDateToIso", () => {
   it("converte dd/mm/aaaa", () => expect(brDateToIso("08/12/2026")).toBe("2026-12-08"));
@@ -78,5 +78,50 @@ describe("URLs", () => {
     const u = focusUrl("IPCA");
     expect(u).toContain("$filter=Indicador%20eq%20%27IPCA%27%20and%20baseCalculo%20eq%200");
     expect(u).toContain("$orderby=Data%20desc");
+  });
+});
+
+describe("parseSgsMonthly", () => {
+  it("ordena por data e converte", () => {
+    expect(
+      parseSgsMonthly([
+        { data: "01/11/2026", valor: "0.36" },
+        { data: "01/10/2026", valor: "0,14" },
+      ]),
+    ).toEqual([
+      { date: "2026-10-01", value: 0.14 },
+      { date: "2026-11-01", value: 0.36 },
+    ]);
+  });
+
+  it("descarta linha inválida em vez de virar 0%", () => {
+    const out = parseSgsMonthly([
+      { data: "01/10/2026", valor: "" },
+      { data: "outubro", valor: "1" },
+      { data: "01/11/2026", valor: "0.36" },
+    ]);
+    expect(out).toEqual([{ date: "2026-11-01", value: 0.36 }]);
+  });
+
+  it("data repetida fica com a última", () => {
+    expect(
+      parseSgsMonthly([
+        { data: "01/12/2026", valor: "0.10" },
+        { data: "01/12/2026", valor: "0.41" },
+      ]),
+    ).toEqual([{ date: "2026-12-01", value: 0.41 }]);
+  });
+
+  it.each([["não é lista", { erro: 1 }], ["vazia", []], ["sem linha válida", [{ data: "x", valor: "y" }]], ["null", null]])(
+    "devolve null: %s",
+    (_n, payload) => expect(parseSgsMonthly(payload)).toBeNull(),
+  );
+});
+
+describe("sgsFromYearUrl", () => {
+  it("pede por intervalo de datas, não por ultimos/N (limite de 20)", () => {
+    const url = sgsFromYearUrl(433, 2016);
+    expect(url).toContain("bcdata.sgs.433/dados?formato=json&dataInicial=01/01/2016");
+    expect(url).not.toContain("ultimos");
   });
 });

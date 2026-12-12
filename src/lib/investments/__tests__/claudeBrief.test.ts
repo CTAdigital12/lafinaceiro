@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { positions, DEFAULT_TARGETS, ALLOCATION_CLASSES, type ClassTotals } from "../allocation";
 import { buildClaudeBrief } from "../claudeBrief";
 import type { MarketIndicators } from "../marketIndicators";
+import { months } from "./monthsFixture";
 
 const totals = (over: Partial<ClassTotals> = {}): ClassTotals =>
   ({ ...Object.fromEntries(ALLOCATION_CLASSES.map((c) => [c, 0])), ...over }) as ClassTotals;
@@ -14,6 +15,7 @@ const indicators: MarketIndicators = {
     ipca: { date: "2026-11-27", years: [{ year: 2026, median: 5.1715 }, { year: 2027, median: 5.1885 }] },
     selic: null,
   },
+  history: { cdi: months("2016-12", "2026-12", 1), ipca: months("2016-12", "2026-11", 0.5) },
   fetchedAt: "",
 };
 
@@ -66,6 +68,23 @@ describe("buildClaudeBrief", () => {
     expect(text).toContain("Não use blogs, agregadores");
     expect(text).toContain("Não invente nem estime números");
     expect(text).toContain("Rentabilidade passada não garante a futura");
+  });
+
+  it("traz o histórico dos benchmarks calculado, sem usar o mês parcial", () => {
+    expect(text).toContain("## Histórico dos benchmarks");
+    expect(text).toContain("- 12 meses (dez/2025 a nov/2026): CDI 12,68%, IPCA 6,17%, CDI real 6,14%");
+    expect(text).toContain(
+      "- 3 anos (dez/2023 a nov/2026): CDI acumulado 43,1% (12,68% a.a.), IPCA acumulado 19,7% (6,17% a.a.), CDI real 6,14% a.a.",
+    );
+    expect(text).toContain("- 10 anos (dez/2016 a nov/2026)");
+    expect(text).toContain("não os refaça");
+  });
+
+  it("marca o histórico como indisponível quando a função não o trouxe", () => {
+    const none = buildClaudeBrief(rows, { ...indicators, history: { cdi: null, ipca: null } }, today);
+    expect(none).toContain("## Histórico dos benchmarks");
+    expect(none).toMatch(/Histórico dos benchmarks[^\n]*\n- indisponível/);
+    expect(none).not.toMatch(/NaN|undefined/);
   });
 
   it("trata desvio menor que 2 pontos como na meta", () => {

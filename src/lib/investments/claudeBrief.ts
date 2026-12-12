@@ -9,10 +9,12 @@
  * vale para o que SAI do app, não para o que o Claude responde.
  */
 import { ALLOCATION_CLASS_LABELS, type ClassPosition } from "./allocation";
+import { benchmarkWindows, type BenchmarkWindow } from "./benchmarkHistory";
 import {
   focusFor,
   formatIsoDate,
   ipcaPeriod,
+  monthLabel,
   selicDate,
   type MarketIndicators,
   type Reading,
@@ -42,6 +44,18 @@ function focusLines(ind: MarketIndicators | null | undefined, year: number): str
   });
 }
 
+const windowName = (months: number) => (months === 12 ? "12 meses" : `${months / 12} anos`);
+
+function historyLines(ind: MarketIndicators | null | undefined): string[] {
+  const rows = benchmarkWindows(ind?.history);
+  if (rows.length === 0) return ["- indisponível"];
+  const line = (w: BenchmarkWindow) =>
+    w.months === 12
+      ? `- ${windowName(w.months)} (${monthLabel(w.from)} a ${monthLabel(w.to)}): CDI ${pct(w.cdi, 2)}, IPCA ${pct(w.ipca, 2)}, CDI real ${pct(w.cdiReal, 2)}`
+      : `- ${windowName(w.months)} (${monthLabel(w.from)} a ${monthLabel(w.to)}): CDI acumulado ${pct(w.cdi, 1)} (${pct(w.cdiYearly, 2)} a.a.), IPCA acumulado ${pct(w.ipca, 1)} (${pct(w.ipcaYearly, 2)} a.a.), CDI real ${pct(w.cdiRealYearly, 2)} a.a.`;
+  return rows.map(line);
+}
+
 export function buildClaudeBrief(
   positions: BriefPosition[],
   indicators: MarketIndicators | null | undefined,
@@ -66,6 +80,10 @@ export function buildClaudeBrief(
     reading("CDI, ao ano", indicators?.cdi, (d) => `em ${formatIsoDate(d)}`),
     reading("IPCA acumulado", indicators?.ipca12m, ipcaPeriod),
     ...focusLines(indicators, today.getFullYear()),
+    "",
+    "## Histórico dos benchmarks (calculado por mim com as séries mensais do Banco Central, antes de imposto)",
+    ...historyLines(indicators),
+    "Use estes números como benchmark de CDI e IPCA e não os refaça. O histórico de cada ativo você busca.",
     "",
     "## Minha carteira (percentual atual e meta por classe)",
     ...(empty ? ["Ainda não tenho nada investido; considere só as metas."] : []),

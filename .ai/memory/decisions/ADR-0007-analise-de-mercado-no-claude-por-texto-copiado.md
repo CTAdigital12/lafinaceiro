@@ -38,6 +38,13 @@ números calculados e descartava indicação de ativo.
    menor que 2 pontos tratado como "na meta". Nenhum valor em reais de patrimônio ou aporte (um assistente inventou
    valores de exemplo). O histórico de 3, 5 e 10 anos continuou vazio em todos que respeitaram a regra de fontes: o
    caminho previsto é o app calcular esse histórico com dados públicos (brapi, BCB, Tesouro Transparente) e enviar pronto.
+6. **Histórico dos benchmarks calculado no app (2026-12-11):** o texto leva o CDI e o IPCA acumulados em 12 meses, 3, 5 e
+   10 anos, em nominal e real, calculados em `benchmarkHistory.ts` a partir das séries mensais do BCB (SGS 4391 e 433),
+   antes de imposto. A janela termina no último mês que as duas séries têm, porque o CDI do mês corrente vem parcial.
+   Histórico por ativo (retorno, dividend yield e pior queda de ações e FIIs) exigiria o plano Pro da brapi (histórico de
+   mais de 10 anos e dividendos; o gratuito dá 3 meses e sem dividendos). **Decisão do usuário: não pagar o Pro**, então
+   o histórico por ativo continua a cargo do assistente, com a regra de fontes. A função `bcb-indicators` precisa ser
+   republicada para as séries chegarem ao app; sem isso o texto mostra "indisponível" nessa seção.
 
 ## Alternativas consideradas
 - API do Claude numa Edge Function, com busca na web: relatório dentro do app, mas exige chave e custo por uso. Fica

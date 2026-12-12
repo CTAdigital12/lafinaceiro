@@ -22,6 +22,8 @@ export interface MarketIndicators {
   cdi: Reading | null;
   ipca12m: Reading | null;
   focus: { ipca: FocusReading | null; selic: FocusReading | null };
+  /** Séries mensais (% no mês), em ordem de data; o mês corrente do CDI pode ser parcial. */
+  history: { cdi: Reading[] | null; ipca: Reading[] | null };
   fetchedAt: string;
 }
 
@@ -35,6 +37,12 @@ const asFocus = (f: unknown): FocusReading | null => {
   return years.length ? { date: x.date, years } : null;
 };
 
+const asSeries = (v: unknown): Reading[] | null => {
+  if (!Array.isArray(v)) return null;
+  const rows = v.filter(isReading).sort((a, b) => (a.date < b.date ? -1 : 1));
+  return rows.length ? rows : null;
+};
+
 /** Aceita só o que tem a forma esperada; o resto vira null (a tela mostra "indisponível"). */
 export function normalizeIndicators(raw: unknown): MarketIndicators | null {
   if (!raw || typeof raw !== "object") return null;
@@ -45,17 +53,28 @@ export function normalizeIndicators(raw: unknown): MarketIndicators | null {
     cdi: isReading(r.cdi) ? r.cdi : null,
     ipca12m: isReading(r.ipca12m) ? r.ipca12m : null,
     focus: { ipca: asFocus(focus.ipca), selic: asFocus(focus.selic) },
+    // Função ainda não publicada com as séries: `history` ausente vira null, sem quebrar.
+    history: {
+      cdi: asSeries((r.history as Record<string, unknown> | undefined)?.cdi),
+      ipca: asSeries((r.history as Record<string, unknown> | undefined)?.ipca),
+    },
     fetchedAt: typeof r.fetchedAt === "string" ? r.fetchedAt : "",
   };
 }
 
+const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
 /** "13,75% a.a." — pt-BR, 2 casas. */
 export const formatRate = (v: number) => `${v.toFixed(2).replace(".", ",")}% a.a.`;
 
+/** "2026-11" ou "2026-11-01" -> "nov/2026". */
+export const monthLabel = (iso: string) => {
+  const [year, month] = iso.split("-");
+  return `${MONTHS[Number(month) - 1]}/${year}`;
+};
+
 /** "2026-12-08" -> "08/12/2026". */
 export const formatIsoDate = (iso: string) => iso.split("-").reverse().join("/");
-
-const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
 /**
  * IPCA em 12 meses: o BC data a leitura no dia 1º do mês de referência, então
