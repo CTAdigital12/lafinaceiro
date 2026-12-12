@@ -59,7 +59,7 @@ web é feita. Sem API, sem chave, sem custo. Se for evoluir para API do Claude n
 - Valide o JWT e o `aal` no código da função (service-role ignora o portão de aal2).
 - Reaproveite o roteiro e o recorte de privacidade de `claudeBrief.ts`; a saída da IA é texto de apoio,
   nunca grava meta nem dispara aporte sozinha.
-- Mantenha as regras do roteiro: opções com histórico e comparativo, fonte oficial ou grande veículo de economia com link e
+- Mantenha as regras do roteiro: deflator pelo IPCA esperado e IR do horizonte, nada de valores em reais, opções com histórico e comparativo, fonte oficial ou grande veículo de economia com link e
   data, fato separado de opinião, aviso quando não achar informação confiável, e apontar divergência de
   indicador.
 - Registre a mudança em ADR (ou atualize a da análise por texto copiado) e rode `/close-task`.
