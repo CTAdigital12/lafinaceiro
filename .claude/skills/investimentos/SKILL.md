@@ -15,9 +15,10 @@ determinísticas e lista curada, e análise de mercado por texto copiado para o 
 1. **Cálculo é determinístico e fica em `src/lib/investments/`, sem IA.** A IA só explica números já
    calculados. Assim o resultado é testável e reproduzível, e o teste roda no CI sem `.env`
    (por isso a lógica pura não importa hook nem o cliente do Supabase).
-2. **Tudo é por classe de ativo, nunca por ativo.** Dica de ativo individual por IA se aproxima de
-   recomendação regulada e não há como validar. Os exemplos de ticker vêm do que o usuário já tem e de
-   uma lista curada fixa (`suggestionCatalog.ts`), e a tela avisa que não é recomendação nem ranking.
+2. **O motor do app sugere por classe de ativo.** Os exemplos de ticker vêm do que o usuário já tem e de
+   uma lista curada fixa (`suggestionCatalog.ts`), e a tela avisa que não é recomendação nem ranking. Já a
+   análise feita no Claude (texto copiado) pode pedir opções concretas, com histórico, comparativos e fonte,
+   porque o usuário quis assim. O app nunca ranqueia ativo por IA nem aciona compra sozinho.
 3. **Rentabilidade sempre em ganho real** (descontado o IPCA), citando imposto e liquidez quando
    comparar produtos. Lucro real = quanto supera o mesmo dinheiro rendendo só o IPCA.
 4. **Aporte só vai para classes abaixo da meta**, na proporção da falta. Nunca sugerir venda.
@@ -58,7 +59,7 @@ web é feita. Sem API, sem chave, sem custo. Se for evoluir para API do Claude n
 - Valide o JWT e o `aal` no código da função (service-role ignora o portão de aal2).
 - Reaproveite o roteiro e o recorte de privacidade de `claudeBrief.ts`; a saída da IA é texto de apoio,
   nunca grava meta nem dispara aporte sozinha.
-- Mantenha as regras do roteiro: só por classe, fonte oficial ou grande veículo de economia com link e
+- Mantenha as regras do roteiro: opções com histórico e comparativo, fonte oficial ou grande veículo de economia com link e
   data, fato separado de opinião, aviso quando não achar informação confiável, e apontar divergência de
   indicador.
 - Registre a mudança em ADR (ou atualize a da análise por texto copiado) e rode `/close-task`.

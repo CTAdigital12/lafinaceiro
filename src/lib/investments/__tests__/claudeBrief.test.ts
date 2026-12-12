@@ -52,11 +52,24 @@ describe("buildClaudeBrief", () => {
     expect(none).not.toMatch(/NaN|undefined|null/);
   });
 
-  it("pede análise por classe, com fontes e ganho real", () => {
-    expect(text).toContain("Não indique ações, fundos, títulos ou emissores específicos.");
-    expect(text).toContain("Cite a fonte");
+  it("mostra o desvio de cada classe em relação à meta", () => {
+    expect(text).toContain("atual 75,0%, meta 25,0% (50,0% acima da meta)");
+    expect(text).toContain("atual 0,0%, meta 35,0% (35,0% abaixo da meta)");
+  });
+
+  it("pede opções concretas com histórico, comparativo e fonte", () => {
+    expect(text).toContain("opções concretas");
+    expect(text).toContain("12 meses, 3, 5 e 10 anos");
+    expect(text).toContain("comparando as opções dentro de cada classe");
+    expect(text).toContain("rentabilidade líquida de imposto e real");
+    expect(text).toContain("Cite a fonte de cada número");
     expect(text).toContain("Não use blogs, agregadores");
-    expect(text).toContain("ganho real, descontado o IPCA");
+    expect(text).toContain("Não invente nem estime números");
+    expect(text).toContain("Rentabilidade passada não garante a futura");
+  });
+
+  it("não manda o modelo evitar ativos específicos nem envia os que o usuário tem", () => {
+    expect(text).not.toContain("Não indique ações");
   });
 
   it("avisa quando a carteira está vazia", () => {
