@@ -4,6 +4,7 @@ import {
   formatIsoDate,
   formatRate,
   ipcaPeriod,
+  monthLabel,
   normalizeIndicators,
   selicDate,
 } from "../marketIndicators";
@@ -24,11 +25,38 @@ describe("normalizeIndicators", () => {
     expect(r?.focus.selic).toBeNull();
   });
 
+  it("função sem as séries: history vira null, sem quebrar", () => {
+    const r = normalizeIndicators({ selic: null, cdi: null, ipca12m: null, focus: {}, fetchedAt: "" });
+    expect(r?.history).toEqual({ cdi: null, ipca: null });
+  });
+
+  it("history: ordena por data e descarta linha inválida", () => {
+    const r = normalizeIndicators({
+      history: {
+        cdi: [
+          { date: "2026-11-01", value: 0.97 },
+          { date: "2026-10-01", value: 1.07 },
+          { date: "2026-09-01", value: "x" },
+        ],
+        ipca: [],
+      },
+    });
+    expect(r?.history.cdi).toEqual([
+      { date: "2026-10-01", value: 1.07 },
+      { date: "2026-11-01", value: 0.97 },
+    ]);
+    expect(r?.history.ipca).toBeNull();
+  });
+
   it.each([[null], [undefined], ["x"]])("devolve null para %s", (v) => expect(normalizeIndicators(v)).toBeNull());
 });
 
 describe("formatação", () => {
   it("taxa em pt-BR", () => expect(formatRate(13.7)).toBe("13,70% a.a."));
+  it("mês", () => {
+    expect(monthLabel("2026-11")).toBe("nov/2026");
+    expect(monthLabel("2016-12-01")).toBe("dez/2016");
+  });
   it("data", () => expect(formatIsoDate("2026-12-08")).toBe("08/12/2026"));
   it("IPCA mostra o mês de referência, não o dia 1º", () => {
     expect(ipcaPeriod("2026-10-01")).toBe("12 meses até out/2026");

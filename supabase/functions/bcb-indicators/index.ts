@@ -4,12 +4,16 @@ import {
   focusUrl,
   parseFocus,
   parseSgsLatest,
+  parseSgsMonthly,
+  SGS_MONTHLY,
   SGS_SERIES,
+  sgsFromYearUrl,
   sgsUrl,
   type Indicators,
 } from "../_shared/bcb.ts";
 
-// Indicadores públicos do Banco Central (Selic, CDI, IPCA e Focus).
+// Indicadores públicos do Banco Central (Selic, CDI, IPCA, Focus e as séries
+// mensais de CDI e IPCA para o histórico dos benchmarks).
 //
 // Não toca em dado do usuário: só repassa números públicos. Mesmo assim fica
 // com verify_jwt = true (config.toml) para não virar proxy aberto do BCB.
@@ -35,12 +39,16 @@ serve(async (req) => {
   const cors = buildCorsHeaders(req.headers.get("origin"));
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
 
-  const [selic, cdi, ipca12m, focusIpca, focusSelic] = await Promise.all([
+  // 10 anos fechados mais o mês corrente: começa em 1º de janeiro de (ano - 10).
+  const fromYear = new Date().getFullYear() - 10;
+  const [selic, cdi, ipca12m, focusIpca, focusSelic, cdiMonthly, ipcaMonthly] = await Promise.all([
     getJson(sgsUrl(SGS_SERIES.selic)),
     getJson(sgsUrl(SGS_SERIES.cdi)),
     getJson(sgsUrl(SGS_SERIES.ipca12m)),
     getJson(focusUrl("IPCA")),
     getJson(focusUrl("Selic")),
+    getJson(sgsFromYearUrl(SGS_MONTHLY.cdi, fromYear)),
+    getJson(sgsFromYearUrl(SGS_MONTHLY.ipca, fromYear)),
   ]);
 
   const body: Indicators = {
@@ -48,6 +56,7 @@ serve(async (req) => {
     cdi: parseSgsLatest(cdi),
     ipca12m: parseSgsLatest(ipca12m),
     focus: { ipca: parseFocus(focusIpca), selic: parseFocus(focusSelic) },
+    history: { cdi: parseSgsMonthly(cdiMonthly), ipca: parseSgsMonthly(ipcaMonthly) },
     fetchedAt: new Date().toISOString(),
   };
 

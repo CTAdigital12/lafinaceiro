@@ -14,6 +14,16 @@ const SGS_BASE = "https://api.bcb.gov.br/dados/serie/bcdata.sgs";
 const FOCUS_BASE =
   "https://olinda.bcb.gov.br/olinda/servico/Expectativas/versao/v1/odata/ExpectativasMercadoAnuais";
 
+// Séries MENSAIS para o histórico dos benchmarks: CDI acumulado no mês (4391) e
+// IPCA, variação mensal (433). `ultimos/N` aceita só até 20 pontos, então o
+// histórico vai por intervalo de datas. O mês corrente do CDI vem PARCIAL; quem
+// usa a série alinha pelos meses que as duas têm (ver benchmarkHistory.ts).
+export const SGS_MONTHLY = { cdi: 4391, ipca: 433 } as const;
+
+export function sgsFromYearUrl(serie: number, fromYear: number): string {
+  return `${SGS_BASE}.${serie}/dados?formato=json&dataInicial=01/01/${fromYear}`;
+}
+
 export function sgsUrl(serie: number): string {
   return `${SGS_BASE}.${serie}/dados/ultimos/1?formato=json`;
 }
@@ -52,6 +62,22 @@ export function parseSgsLatest(payload: unknown): Reading | null {
   const raw = typeof last?.valor === "string" ? last.valor.trim() : "";
   const value = raw === "" ? NaN : Number(raw.replace(",", "."));
   return date && Number.isFinite(value) ? { date, value } : null;
+}
+
+// Série mensal inteira, em ordem de data. Linha inválida é descartada (nunca
+// vira 0%); data repetida fica com a última; sem nenhuma linha válida, null.
+export function parseSgsMonthly(payload: unknown): Reading[] | null {
+  if (!Array.isArray(payload)) return null;
+  const byDate = new Map<string, number>();
+  for (const row of payload) {
+    const r = row as { data?: unknown; valor?: unknown } | null;
+    const date = brDateToIso(r?.data);
+    const raw = typeof r?.valor === "string" ? r.valor.trim() : "";
+    const value = raw === "" ? NaN : Number(raw.replace(",", "."));
+    if (date && Number.isFinite(value)) byDate.set(date, value);
+  }
+  if (byDate.size === 0) return null;
+  return [...byDate.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, value]) => ({ date, value }));
 }
 
 export interface FocusYear {
@@ -95,6 +121,8 @@ export interface Indicators {
   cdi: Reading | null;
   ipca12m: Reading | null;
   focus: { ipca: FocusReading | null; selic: FocusReading | null };
+  /** Séries mensais (CDI no mês, IPCA no mês), em %, ordenadas por data. */
+  history: { cdi: Reading[] | null; ipca: Reading[] | null };
   /** Quando a função consultou o BCB (ISO com hora). */
   fetchedAt: string;
 }
