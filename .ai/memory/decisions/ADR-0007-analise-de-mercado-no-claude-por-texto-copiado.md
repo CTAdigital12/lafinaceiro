@@ -25,7 +25,12 @@ números calculados e descartava indicação de ativo.
    feita.
 2. O texto leva só indicadores públicos, percentual atual e meta por classe. Nenhum valor em reais, nome de ativo,
    instituição ou dado pessoal; um teste cobre a ausência de valores.
-3. O pedido é por classe de ativo, com fonte e data para cada afirmação e ganho real (descontado o IPCA).
+3. O pedido traz fonte e data para cada afirmação e ganho real (descontado o IPCA).
+4. **Revisão de 2026-12-11:** o primeiro roteiro pedia análise só por classe e proibia indicar ativo; a resposta veio
+   genérica demais. A pedido do usuário, o texto agora pede opções concretas (3 a 5 por classe, priorizando as abaixo
+   da meta), com histórico de rentabilidade nominal e real, comparativo com benchmark, custos, liquidez, tributação e
+   riscos, em tabelas. A restrição de privacidade vale só para a ENTRADA (continua sem valores, ativos que o usuário
+   tem ou dados pessoais). A saída é análise para o usuário decidir, e o motor do app segue sugerindo por classe.
 
 ## Alternativas consideradas
 - API do Claude numa Edge Function, com busca na web: relatório dentro do app, mas exige chave e custo por uso. Fica
@@ -35,7 +40,8 @@ números calculados e descartava indicação de ativo.
 
 ## Consequências
 - Sem custo de API, segredo novo ou deploy de função; a qualidade da resposta não é verificada pelo app.
-- A regra "por classe" é um pedido no texto, não uma garantia do que o modelo responde.
+- A qualidade e a exatidão dos números da resposta não são verificadas pelo app; o roteiro exige fonte, data e "não encontrado" no lugar de estimativa.
+- Opções concretas de ativo aproximam a resposta de uma recomendação; a tela e o texto avisam que é análise para decidir, não ordem de compra.
 
 ## Evidências
 - Testes: `src/lib/investments/__tests__/claudeBrief.test.ts`; suíte 958/958, typecheck e lint limpos em 2026-12-07.
