@@ -5,12 +5,10 @@ description: Regras e contexto da ferramenta de investimentos do La Financeiro (
 
 # Investimentos — La Financeiro
 
-Esta skill reúne as regras que não estão óbvias no código. Os detalhes de decisão estão nas ADRs;
-leia a que for relevante antes de mudar o comportamento:
-
-- `.ai/memory/decisions/ADR-0003` — aporte em investimento não é despesa (PIC).
-- `.ai/memory/decisions/ADR-0006` — motor por classe, regras determinísticas, lista curada.
-- `.ai/memory/decisions/ADR-0007` — análise de mercado por texto copiado para o Claude, sem API.
+Esta skill reúne as regras que não estão óbvias no código. Os detalhes de decisão estão nas ADRs em
+`.ai/memory/decisions/`; procure no `.ai/memory/INDEX.md` e leia a que for relevante antes de mudar o
+comportamento. Os assuntos são: aporte em investimento não é despesa (PIC), motor por classe com regras
+determinísticas e lista curada, e análise de mercado por texto copiado para o Claude, sem API.
 
 ## Princípios (e o porquê)
 
@@ -37,7 +35,7 @@ Metas iniciais: ações 35, Tesouro/CDB 25, LCI/LCA 20, FIIs 20 (somam 100).
 - Renda fixa sem `fixed_income_kind` conta como Tesouro/CDB; só LCI/LCA é exceção declarada.
 - O PIC tem classe própria porque não é renda fixa de verdade; o aporte nele não é despesa.
 - Classe nova exige migração: a CHECK de `investment_targets.asset_class` lista as classes.
-- Tabelas novas seguem as policies de conta única (ADR-0004) e `require_aal2`.
+- Tabelas novas seguem as policies de conta única (decisão de conta única no INDEX) e `require_aal2`.
 
 ## Fontes de dados
 
@@ -63,7 +61,7 @@ web é feita. Sem API, sem chave, sem custo. Se for evoluir para API do Claude n
 - Mantenha as regras do roteiro: só por classe, fonte oficial ou grande veículo de economia com link e
   data, fato separado de opinião, aviso quando não achar informação confiável, e apontar divergência de
   indicador.
-- Registre a mudança em ADR (ou atualize a ADR-0007) e rode `/close-task`.
+- Registre a mudança em ADR (ou atualize a da análise por texto copiado) e rode `/close-task`.
 
 ## Ao mexer nesta área
 
