@@ -37,8 +37,21 @@ fi
 load_conf
 BIN="$(pick_pg_bin)" || die "pg_dump não encontrado. Instale: brew install postgresql@17"
 
-server_num="$("$BIN/psql" -XAtq -c 'show server_version_num')" \
-  || die "não conectou em $PGHOST:$PGPORT como $PGUSER (senha, rede ou projeto pausado?)"
+# O agendamento dispara no login e ao acordar do repouso, quando a rede (DNS)
+# ainda não voltou: uma tentativa só perdeu a cópia do dia (23/11/2026). No modo
+# automático, insiste por alguns minutos; na mão (`npm run backup`), falha logo.
+attempts=1
+if [ "${1:-}" = "--se-preciso" ]; then attempts="${LAFIN_CONNECT_ATTEMPTS:-10}"; fi
+retry_wait="${LAFIN_RETRY_SECONDS:-30}"
+try=1
+until server_num="$("$BIN/psql" -XAtq -c 'show server_version_num')"; do
+  if [ "$try" -ge "$attempts" ]; then
+    die "não conectou em $PGHOST:$PGPORT como $PGUSER (senha, rede ou projeto pausado?)"
+  fi
+  log "sem conexão (tentativa $try de $attempts); nova tentativa em ${retry_wait}s"
+  sleep "$retry_wait"
+  try=$((try + 1))
+done
 server_major=$((server_num / 10000))
 client_major="$("$BIN/pg_dump" --version | sed -E 's/^[^0-9]*([0-9]+).*/\1/')"
 if [ "$server_major" -gt "$client_major" ]; then
