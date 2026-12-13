@@ -102,6 +102,23 @@ export function InvoiceImportModal({
   const [closingDay, setClosingDay] = useState<number>(defaultClosingDate);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
+  // O modal fica montado com a página: sem isto o período era o do dia em que
+  // ela carregou, mesmo depois de a pessoa navegar para outro mês.
+  useEffect(() => {
+    if (!open) return;
+    setInvoiceMonth(String(currentDate.getMonth() + 1));
+    setInvoiceYear(String(currentDate.getFullYear()));
+  }, [open, currentDate]);
+
+  // Trocar o mês leva o ano junto, para o que fica mais perto do mês da tela:
+  // "Janeiro" escolhido em dezembro é o do ano que vem.
+  const handleMonthChange = (value: string) => {
+    const distance = Number(value) - (currentDate.getMonth() + 1);
+    const shift = distance < -6 ? 1 : distance > 6 ? -1 : 0;
+    setInvoiceMonth(value);
+    setInvoiceYear(String(currentDate.getFullYear() + shift));
+  };
+
   // Update closingDay when prop changes (e.g., opening modal for different card)
   useEffect(() => {
     setClosingDay(defaultClosingDate);
@@ -343,7 +360,7 @@ export function InvoiceImportModal({
               Período da Fatura *
             </Label>
             <div className="flex gap-2">
-              <Select value={invoiceMonth} onValueChange={setInvoiceMonth}>
+              <Select value={invoiceMonth} onValueChange={handleMonthChange}>
                 <SelectTrigger className="flex-1">
                   <SelectValue placeholder="Mês" />
                 </SelectTrigger>
