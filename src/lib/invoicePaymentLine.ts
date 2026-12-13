@@ -1,24 +1,25 @@
 /**
- * Linha de fatura de cartão que é o PAGAMENTO da fatura anterior — não é
- * conteúdo desta fatura.
+ * Linha de fatura de cartão que é um PAGAMENTO — não é conteúdo da fatura.
  *
- * O Itaú lista, na fatura de cada mês, o pagamento do mês anterior como
- * crédito: a de 10/2026 traz "Pagamento Efetuado 15/09 R$ 9.568,59", que é o
- * débito "FATURA PAGA PERSONNALITE" já lançado na conta e ligado ao cartão.
- * Nenhum leitor de planilha separava essa linha. Na conciliação ela caía em
- * "Apenas Banco" todo mês, já marcada como estorno, a um clique de "Incluir"
- * — que criaria R$ 9.568,59 de crédito falso e contaria o pagamento duas
+ * O Itaú lista como crédito o pagamento da fatura anterior ("Pagamento
+ * Efetuado", "Pagamento Com Saldo") e também o que foi pago adiantado no
+ * próprio ciclo ("Pagamento Boleto", ex.: a empresa quitando as corporativas).
+ * Sem separar, a linha cai em "Apenas Banco" já marcada como estorno, a um
+ * clique de "Incluir" — que criaria crédito falso e contaria o pagamento duas
  * vezes. Na importação da fatura entraria do mesmo jeito.
  *
+ * O app registra pagamento por outro caminho (débito da conta ligado ao
+ * cartão, ou reembolso), nunca pela linha da planilha.
+ *
  * Só para FATURA DE CARTÃO: o leitor da conciliação também serve à conta
- * bancária, onde "pagamento efetuado" pode ser um lançamento legítimo — por
- * isso a regra é aplicada por quem chama, não dentro do leitor.
+ * bancária, onde "pagamento boleto" é um lançamento legítimo — por isso a
+ * regra é aplicada por quem chama, não dentro do leitor.
  *
  * Exige CRÉDITO: compra cujo nome começa com "Pagamento" (débito) continua
  * sendo compra.
  */
 
-const PREVIOUS_PAYMENT = /^(pagamento|pagto|pgto)\s+(efetuado|recebido|de fatura|fatura)\b/;
+const PAYMENT_LINE = /^(pagamento|pagto|pgto)\s+(efetuado|recebido|de fatura|fatura|com saldo|boleto)\b/;
 
 function normalize(text: string): string {
   return text
@@ -29,6 +30,6 @@ function normalize(text: string): string {
     .trim();
 }
 
-export function isPreviousInvoicePayment(line: { description: string; isCredit: boolean }): boolean {
-  return line.isCredit && PREVIOUS_PAYMENT.test(normalize(line.description));
+export function isInvoicePaymentLine(line: { description: string; isCredit: boolean }): boolean {
+  return line.isCredit && PAYMENT_LINE.test(normalize(line.description));
 }

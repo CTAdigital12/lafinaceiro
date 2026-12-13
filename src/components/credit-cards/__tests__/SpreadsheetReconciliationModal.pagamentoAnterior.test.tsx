@@ -85,7 +85,7 @@ describe("SpreadsheetReconciliationModal — pagamento da fatura anterior", () =
     await user.upload(input as HTMLInputElement, new File(["x"], "fatura-outubro.xlsx"));
 
     expect(
-      await screen.findByText(/1 pagamento da fatura anterior\s+fora da conferência/),
+      await screen.findByText(/1 pagamento\s+fora da conferência/),
     ).toBeInTheDocument();
     expect(screen.getByText(/R\$ 9568\.59/)).toBeInTheDocument();
 
