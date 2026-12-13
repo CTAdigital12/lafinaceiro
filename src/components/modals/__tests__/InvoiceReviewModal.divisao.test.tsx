@@ -30,6 +30,11 @@ const EXISTENTES = vi.hoisted(() => [
     date: "2026-06-10", installment_number: 4, total_installments: 4, is_refund: false,
     split_group_id: "grupo-airbnb", split_parent_id: "airbnb-4-primaria",
   },
+  {
+    id: "gol-2", description: "Viagem 2/3", original_description: "GOL LINHAS Parcela 1 de 3", amount: 1031.11,
+    date: "2026-09-02", installment_number: 2, total_installments: 3, is_refund: false, status: "pending",
+    split_group_id: null, split_parent_id: null,
+  },
 ]);
 
 vi.mock("@/hooks/useCategories", () => ({
@@ -77,6 +82,10 @@ const IMPORT_DATA = {
       purchase_date: "2026-06-10", posting_date: "2026-09-23", due_date: "2026-10-15",
       transaction_value: 1113.72, description: "AIRBNB * HM", installment_current: 4, installment_total: 4,
     },
+    {
+      purchase_date: "2026-09-02", posting_date: "2026-09-23", due_date: "2026-10-15",
+      transaction_value: 933.71, description: "GOL LINHAS", installment_current: 2, installment_total: 3,
+    },
     { purchase_date: "2026-09-12", posting_date: "2026-09-23", due_date: "2026-10-15", transaction_value: 44.9, description: "NETFLIX.COM" },
   ],
   future_installments: [],
@@ -102,8 +111,10 @@ describe("InvoiceReviewModal — parcela prevista dividida", () => {
     // O Airbnb é duplicata (fica fora); só a Netflix entra como nova.
     await user.click(await screen.findByRole("button", { name: /confirmar \(1\)/i }));
 
-    await waitFor(() => expect(updates).toHaveLength(1));
+    await waitFor(() => expect(updates).toHaveLength(2));
     expect(updates[0].patch).toEqual({ status: "completed" });
     expect([...updates[0].ids].sort()).toEqual(["airbnb-4-irma", "airbnb-4-primaria"]);
+    // A parcela cujo valor mudou é efetivada com o valor do banco.
+    expect(updates[1]).toEqual({ patch: { status: "completed", amount: 933.71 }, ids: ["gol-2"] });
   });
 });
