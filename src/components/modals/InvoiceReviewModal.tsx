@@ -94,6 +94,8 @@ interface ReviewItem extends ImportedItem {
   matched_transaction_id: string | null;
   /** Todas as partes do lançamento casado — mais de uma quando ele foi dividido. */
   matched_member_ids: string[];
+  /** Valor da parcela prevista casada, quando o banco cobrou outro. */
+  previous_amount: number | null;
   /** Lançamento feito à mão que esta linha da fatura confirma (ver matchManualInvoiceEntries). */
   matched_manual: { ids: string[]; description: string; date: string } | null;
   // Original description from parser (before user edits)
@@ -232,6 +234,13 @@ export function InvoiceReviewModal({
           duplicate_status: isDuplicate ? 'duplicate' as DuplicateStatus : 'new' as DuplicateStatus,
           matched_transaction_id: matchedTransaction?.id || null,
           matched_member_ids: matchedTransaction?.splitMemberIds ?? [],
+          previous_amount:
+            item.installment_current &&
+            matchedTransaction?.status === "pending" &&
+            matchedTransaction.splitMemberIds.length === 1 &&
+            Math.abs(Number(matchedTransaction.amount) - item.transaction_value) >= 0.005
+              ? Number(matchedTransaction.amount)
+              : null,
           matched_manual: manual ? { ids: manual.splitMemberIds, description: manual.description, date: manual.date } : null,
           // Preserve original description from parser
           original_description: item.description,
@@ -676,20 +685,31 @@ export function InvoiceReviewModal({
       // `matched_transaction_id` deixava a irmã pendente — a 4/4 do Airbnb
       // (688,48 + 425,24) fez o ciclo 10/2026 do Itaú sair 425,24 abaixo do
       // banco com a conciliação em 100%, porque ela soma as partes.
-      const pendingIdsToActivate = reviewItems
-        .filter(item => item.duplicate_status === 'duplicate' && !item.include_in_import)
+      const toActivate = reviewItems.filter(
+        item => item.duplicate_status === 'duplicate' && !item.include_in_import,
+      );
+      const pendingIdsToActivate = toActivate.flatMap(item => item.matched_member_ids);
+      // Parcela cujo valor mudou leva o valor do banco, uma a uma.
+      const sameValueIds = toActivate
+        .filter(item => item.previous_amount === null)
         .flatMap(item => item.matched_member_ids);
+      const activations = [
+        ...(sameValueIds.length > 0 ? [{ patch: { status: "completed" }, ids: sameValueIds }] : []),
+        ...toActivate
+          .filter(item => item.previous_amount !== null)
+          .map(item => ({ patch: { status: "completed", amount: item.amount }, ids: item.matched_member_ids })),
+      ];
 
       // A falha aqui também só ia para o console. Ela não entra na lista de
       // retentativa (que regrava lançamentos, não ativa previstos), então o que
       // dá para dizer é o estado em que ficou e a saída: reimportar o arquivo
       // refaz esta etapa, que é idempotente pelo `.eq("status", "pending")`.
       let activationWarning = "";
-      if (pendingIdsToActivate.length > 0) {
+      for (const { patch, ids } of activations) {
         const { error: activateError } = await supabase
           .from("transactions")
-          .update({ status: "completed" })
-          .in("id", pendingIdsToActivate)
+          .update(patch)
+          .in("id", ids)
           .eq("status", "pending");
 
         if (activateError) {
@@ -1201,6 +1221,8 @@ export function InvoiceReviewModal({
                       ) : (
                         <span>
                           <strong>Possível duplicata:</strong> Encontrada transação similar já cadastrada neste período.
+                          {item.previous_amount !== null &&
+                            ` A parcela prevista era de R$ ${item.previous_amount.toLocaleString("pt-BR", { minimumFractionDigits: 2 })} e será efetivada com o valor da fatura.`}
                           {item.include_in_import && " Você escolheu importar mesmo assim."}
                         </span>
                       )}

@@ -86,6 +86,7 @@ export interface ExistingTransaction {
   original_description: string | null;
   amount: number;
   date: string;
+  status?: string | null;
   /** Estorno já gravado. Só casa com linha de crédito da fatura. */
   is_refund?: boolean | null;
   installment_number: number | null;
@@ -104,6 +105,9 @@ export interface ImportedItem {
   purchase_date?: string;
   description?: string;
 }
+
+/** Quanto o valor de uma parcela prevista pode diferir do cobrado. */
+const CHANGED_INSTALLMENT_LIMIT = 0.2;
 
 /**
  * Detecta duplicatas comparando itens importados com transações existentes.
@@ -207,6 +211,34 @@ export function detectDuplicates(
       duplicateMap.set(index, match);
       // Consome TODAS as partes do grupo: nenhuma delas pode casar de novo.
       match.splitMemberIds.forEach((id) => usedExistingIds.add(id));
+    }
+  });
+
+  // Parcela prevista cujo valor mudou. O app cria as futuras com o valor da
+  // que foi importada, e o banco pode cobrar outro nas seguintes (Gol 2/3:
+  // 933,71 contra 1.031,11). Passada à parte para o valor exato ter preferência.
+  // Só previsto: a importação o efetiva já com o valor do banco.
+  importedItems.forEach((item, index) => {
+    if (duplicateMap.has(index) || !item.installment_current || !item.installment_total) return;
+
+    const match = collapsed.find(
+      (existing) =>
+        existing.status === "pending" &&
+        existing.splitMemberIds.length === 1 &&
+        !usedExistingIds.has(existing.id) &&
+        !!existing.is_refund === !!item.is_credit &&
+        existing.installment_number === item.installment_current &&
+        existing.total_installments === item.installment_total &&
+        monthDay(existing.date) === monthDay(item.purchase_date) &&
+        !!existing.original_description &&
+        sameMerchant(baseDescription(existing.original_description), baseDescription(item.description)) &&
+        Math.abs(Number(existing.amount) - item.transaction_value) <=
+          Number(existing.amount) * CHANGED_INSTALLMENT_LIMIT,
+    );
+
+    if (match) {
+      duplicateMap.set(index, match);
+      usedExistingIds.add(match.id);
     }
   });
 

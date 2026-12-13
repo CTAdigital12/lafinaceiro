@@ -192,3 +192,54 @@ describe("detectDuplicates — parcela", () => {
     expect(dup.get(0)?.id).toBe("parcela-12");
   });
 });
+
+/**
+ * A parcela prevista nasce com o valor da 1ª, e o banco pode cobrar outro nas
+ * seguintes (Gol 2/3: 933,71 contra 1.031,11 previstos). Pela tolerância de
+ * centavos ela não era reconhecida e entrava de novo.
+ */
+describe("detectDuplicates — parcela prevista com valor diferente", () => {
+  const prevista = (over: Partial<ExistingTransaction> & { id: string }) =>
+    parcela({
+      description: "Viagem 2/3",
+      original_description: "GOL LINHAS Parcela 1 de 3",
+      amount: 1031.11,
+      date: "2026-11-18",
+      installment_number: 2,
+      total_installments: 3,
+      status: "pending",
+      ...over,
+    });
+  const linha = {
+    transaction_value: 933.71,
+    installment_current: 2,
+    installment_total: 3,
+    description: "GOL LINHAS",
+    purchase_date: "2026-11-18",
+  };
+
+  it("reconhece pela loja, parcela e data da compra", () => {
+    expect(detectDuplicates([linha], [prevista({ id: "gol" })]).get(0)?.id).toBe("gol");
+  });
+
+  it("não casa outra data de compra, outra loja nem valor muito diferente", () => {
+    const casos = [
+      prevista({ id: "data", date: "2026-11-02" }),
+      prevista({ id: "loja", original_description: "AZUL LINHAS Parcela 1 de 3" }),
+      prevista({ id: "valor", amount: 2000 }),
+    ];
+    expect(detectDuplicates([linha], casos).size).toBe(0);
+  });
+
+  it("não casa lançamento já efetivado", () => {
+    expect(detectDuplicates([linha], [prevista({ id: "ok", status: "completed" })]).size).toBe(0);
+  });
+
+  it("o valor exato tem preferência, mesmo que a outra linha venha antes", () => {
+    const dup = detectDuplicates(
+      [linha, { ...linha, transaction_value: 1031.11 }],
+      [prevista({ id: "unica" })],
+    );
+    expect([...dup.keys()]).toEqual([1]);
+  });
+});
