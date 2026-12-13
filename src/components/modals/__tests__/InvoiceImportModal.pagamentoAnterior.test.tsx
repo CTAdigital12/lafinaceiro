@@ -64,7 +64,7 @@ describe("InvoiceImportModal — pagamento da fatura anterior", () => {
     expect(descricoes).not.toContain("Pagamento Efetuado");
 
     expect(toastMock).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Pagamento da fatura anterior deixado de fora" }),
+      expect.objectContaining({ title: "Pagamento deixado de fora" }),
     );
   });
 });

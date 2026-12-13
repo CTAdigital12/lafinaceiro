@@ -18,7 +18,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useDate } from "@/contexts/DateContext";
 import { parseInvoiceRows, convertToImportedItems } from "@/lib/csvInvoiceParser";
-import { isPreviousInvoicePayment } from "@/lib/invoicePaymentLine";
+import { isInvoicePaymentLine } from "@/lib/invoicePaymentLine";
 import { useToast } from "@/hooks/use-toast";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 import { fileToRows } from "@/lib/fileToRows";
@@ -173,16 +173,15 @@ export function InvoiceImportModal({
       closingDay: closingDay,
     });
 
-    // O pagamento da fatura anterior, que o banco lista como crédito, não é
-    // conteúdo desta fatura: importado, viraria estorno e abateria a fatura
-    // pelo valor de um pagamento que já está lançado pelo extrato da conta.
+    // Pagamento, que o banco lista como crédito, não é conteúdo da fatura:
+    // importado, viraria estorno e abateria a fatura em dobro.
     const asLine = (t: (typeof parsed)[number]) => ({ description: t.description, isCredit: !!t.is_credit });
-    const previousPayments = parsed.filter((t) => isPreviousInvoicePayment(asLine(t)));
-    const transactions = parsed.filter((t) => !isPreviousInvoicePayment(asLine(t)));
-    if (previousPayments.length > 0) {
+    const paymentLines = parsed.filter((t) => isInvoicePaymentLine(asLine(t)));
+    const transactions = parsed.filter((t) => !isInvoicePaymentLine(asLine(t)));
+    if (paymentLines.length > 0) {
       toast({
-        title: "Pagamento da fatura anterior deixado de fora",
-        description: `${previousPayments.map((t) => `${t.description} (${fmt(t.amount)})`).join(", ")} — já está lançado pelo extrato da conta.`,
+        title: "Pagamento deixado de fora",
+        description: `${paymentLines.map((t) => `${t.description} (${fmt(t.amount)})`).join(", ")} — não é compra. Confira se já está registrado no sistema.`,
       });
     }
 
