@@ -100,6 +100,7 @@ describe("buildClaudeBrief", () => {
   it("pede regras de cálculo: IPCA esperado, IR do horizonte e conta à mostra", () => {
     expect(text).toContain("deflacione pelo IPCA esperado do Focus");
     expect(text).toContain("acima de 720 dias: 15%");
+    expect(text).toContain("12 meses (361 a 720 dias) paga 17,5%, não 15%");
     expect(text).toContain("Mostre a conta");
     expect(text).toContain("nem invente um");
   });
@@ -108,6 +109,13 @@ describe("buildClaudeBrief", () => {
     expect(text).toContain("a partir de quantos % do CDI uma LCI/LCA compensa");
     expect(text).toContain("não suponha qual produto eu tenho");
     expect(text).toContain("Divergências e incertezas");
+  });
+
+  it("trata dado não confirmado como hipótese, fora da ordem de prioridade", () => {
+    expect(text).toContain("é hipótese, não fato");
+    expect(text).toContain("cenário rotulado como hipotético");
+    expect(text).toContain("não o use como critério da ordem de prioridade");
+    expect(text).toContain("A prioridade só pode se apoiar em dado confirmado e datado");
   });
 
   it("marca dado defasado, exige relatório completo e resumo conferido", () => {

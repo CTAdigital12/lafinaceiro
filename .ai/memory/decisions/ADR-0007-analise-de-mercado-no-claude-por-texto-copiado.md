@@ -45,6 +45,9 @@ números calculados e descartava indicação de ativo.
    mais de 10 anos e dividendos; o gratuito dá 3 meses e sem dividendos). **Decisão do usuário: não pagar o Pro**, então
    o histórico por ativo continua a cargo do assistente, com a regra de fontes. A função `bcb-indicators` precisa ser
    republicada para as séries chegarem ao app; sem isso o texto mostra "indisponível" nessa seção.
+7. **Revisão de 2026-12-12 (1ª resposta com o roteiro completo):** a resposta pôs na prioridade 1 uma taxa de LCI/LCA
+   (95% do CDI) que ela mesma marcou como não confirmada, e usou IR de 15% num cálculo de 12 meses. O roteiro passou a tratar
+   dado não confirmado como hipótese, separada e fora da ordem de prioridade, e a exigir a alíquota do prazo (17,5% em 12 meses).
 
 ## Alternativas consideradas
 - API do Claude numa Edge Function, com busca na web: relatório dentro do app, mas exige chave e custo por uso. Fica
