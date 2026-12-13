@@ -53,15 +53,15 @@ export function QuotesCard({ assets, onApplyPrices, applying }: Props) {
 
   return (
     <>
-      <Card className="border-border/50">
-        <CardHeader>
-          <CardTitle className="text-lg">Cotações da B3</CardTitle>
+      <Card>
+        <CardHeader className="p-5 pb-3">
+          <CardTitle className="text-base">Cotações da B3</CardTitle>
           <p className="text-sm text-muted-foreground">
             Cotação de mercado contra o preço cadastrado em cada ativo. Só muda
             o cadastro se você confirmar.
           </p>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-3 p-5 pt-0">
           {isLoading ? (
             <p className="text-sm text-muted-foreground">Carregando…</p>
           ) : isError || !data ? (

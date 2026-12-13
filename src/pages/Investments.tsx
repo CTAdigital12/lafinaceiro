@@ -11,16 +11,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { InvestmentSummaryCards } from "@/components/investments/InvestmentSummaryCards";
-import { AllocationChart } from "@/components/investments/AllocationChart";
-import { AssetTable } from "@/components/investments/AssetTable";
+import { PortfolioTab } from "@/components/investments/PortfolioTab";
 import { TransactionHistory } from "@/components/investments/TransactionHistory";
 import { OperationModal } from "@/components/investments/OperationModal";
 import { UpdatePricesModal } from "@/components/investments/UpdatePricesModal";
 import { AssetModal } from "@/components/investments/AssetModal";
 import { InvestmentEngine } from "@/components/investments/InvestmentEngine";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { InstitutionsList } from "@/components/investments/InstitutionsList";
 import { useInvestments, InvestmentTransaction } from "@/hooks/useInvestments";
 import { useInstitutions } from "@/hooks/useInstitutions";
 import type { NovaOperacao, InvestmentAsset, AssetType } from "@/hooks/useInvestments";
@@ -38,12 +35,6 @@ export default function Investments() {
     assets,
     transactions,
     isLoading,
-    totalPatrimony,
-    totalApplied,
-    totalResult,
-    resultPercentage,
-    assetsByType,
-    allocationData,
     createAsset,
     updateAsset,
     deleteAsset,
@@ -213,34 +204,15 @@ export default function Investments() {
         </TabsContent>
 
         <TabsContent value="carteira" className="space-y-6">
-      {/* Summary Cards */}
-      <InvestmentSummaryCards
-        totalPatrimony={totalPatrimony}
-        totalApplied={totalApplied}
-        totalResult={totalResult}
-        resultPercentage={resultPercentage}
+      <PortfolioTab
+        assets={assets}
+        institutions={institutions}
+        onEditAsset={handleEditAsset}
+        onDeleteAsset={(id) => deleteAsset.mutate(id)}
+        onCreateInstitution={(data) => createInstitution.mutate(data)}
+        onUpdateInstitution={(data) => updateInstitution.mutate(data)}
+        onDeleteInstitution={(id) => deleteInstitution.mutate(id)}
       />
-
-      {/* Charts and Table */}
-      <div className="grid gap-6 lg:grid-cols-4">
-        <div className="lg:col-span-1 space-y-6">
-          <AllocationChart data={allocationData} />
-          <InstitutionsList
-            institutions={institutions}
-            onCreateInstitution={(data) => createInstitution.mutate(data)}
-            onUpdateInstitution={(data) => updateInstitution.mutate(data)}
-            onDeleteInstitution={(id) => deleteInstitution.mutate(id)}
-          />
-        </div>
-        <div className="lg:col-span-3">
-          <AssetTable
-            assetsByType={assetsByType}
-            institutions={institutions}
-            onEditAsset={handleEditAsset}
-            onDeleteAsset={(id) => deleteAsset.mutate(id)}
-          />
-        </div>
-      </div>
 
       {/* Transaction History */}
       <TransactionHistory

@@ -40,11 +40,11 @@ export function ClaudeBriefCard({ positions, indicators, loading }: Props) {
   };
 
   return (
-    <Card className="border-border/50">
-      <CardHeader>
-        <CardTitle className="text-lg">Análise de mercado no Claude</CardTitle>
+    <Card>
+      <CardHeader className="p-5 pb-3">
+        <CardTitle className="text-base">Análise de mercado no Claude</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-3 p-5 pt-0">
         <p className="text-sm text-muted-foreground">
           Gera um texto com os indicadores, os percentuais da carteira e o pedido de análise, para você colar no
           Claude. Não leva valores em reais nem nomes de ativos. Nada é enviado pelo app.

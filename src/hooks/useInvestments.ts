@@ -12,7 +12,7 @@ import {
 import { validateLinkCandidate } from "@/lib/investments/linkCandidate";
 import { AUTO_CREATED_PREFIX, isAutoCreatedLinkedTransaction } from "@/lib/investments/linkedTransaction";
 import { UNLINKED_TRANSACTIONS_KEY } from "@/hooks/useUnlinkedIncomes";
-import { assetTypeLabel, type AssetType } from "@/lib/investments/assetTypes";
+import { type AssetType } from "@/lib/investments/assetTypes";
 import { writeFailure } from "@/lib/investments/priceUpdates";
 
 export type PricingMethod = "unit_price" | "total_balance";
@@ -54,12 +54,11 @@ export interface InvestmentAsset {
 
 // Valor atual do ativo: a regra mora em lib/ (ver assetPatrimony.ts); re-exportada porque as telas já a importam daqui.
 import { getAssetPatrimony } from "@/lib/investments/assetPatrimony";
+import { appliedValue } from "@/lib/investments/portfolio";
 export { getAssetPatrimony };
 
 // Helper to get the applied value of an asset
-export const getAssetAppliedValue = (asset: InvestmentAsset): number => {
-  return asset.quantity * asset.average_price;
-};
+export const getAssetAppliedValue = (asset: InvestmentAsset): number => appliedValue(asset);
 
 export interface InvestmentTransaction {
   id: string;
@@ -740,37 +739,14 @@ export function useInvestments() {
     },
   });
 
-  // Calculated values - using conditional logic based on pricing_method
+  // Usado também pelo relatório de patrimônio líquido.
   const totalPatrimony = assets.reduce((sum, a) => sum + getAssetPatrimony(a), 0);
-  const totalApplied = assets.reduce((sum, a) => sum + getAssetAppliedValue(a), 0);
-  const totalResult = totalPatrimony - totalApplied;
-  const resultPercentage = totalApplied > 0 ? (totalResult / totalApplied) * 100 : 0;
-
-  // Group assets by type
-  const assetsByType = assets.reduce((acc, asset) => {
-    if (!acc[asset.asset_type]) {
-      acc[asset.asset_type] = [];
-    }
-    acc[asset.asset_type].push(asset);
-    return acc;
-  }, {} as Record<string, InvestmentAsset[]>);
-
-  // Allocation data for chart - using correct patrimony calculation
-  const allocationData = Object.entries(assetsByType).map(([type, typeAssets]) => ({
-    name: assetTypeLabel(type),
-    value: typeAssets.reduce((sum, a) => sum + getAssetPatrimony(a), 0),
-  }));
 
   return {
     assets,
     transactions,
     isLoading: isLoadingAssets || isLoadingTransactions,
     totalPatrimony,
-    totalApplied,
-    totalResult,
-    resultPercentage,
-    assetsByType,
-    allocationData,
     createAsset,
     updateAsset,
     deleteAsset,
