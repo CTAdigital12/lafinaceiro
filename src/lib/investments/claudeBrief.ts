@@ -15,6 +15,7 @@ import {
   formatIsoDate,
   ipcaPeriod,
   monthLabel,
+  obtainedOn,
   selicDate,
   type MarketIndicators,
   type Reading,
@@ -27,8 +28,11 @@ const NEAR_TARGET_PP = 2;
 
 const pct = (n: number, digits = 1) => `${n.toFixed(digits).replace(".", ",")}%`;
 
-const reading = (label: string, r: Reading | null | undefined, when: (iso: string) => string) =>
-  r ? `- ${label}: ${pct(r.value, 2)} (${when(r.date)})` : `- ${label}: indisponível`;
+const staleNote = (since: string | undefined) =>
+  since ? ` [desatualizado: obtido em ${obtainedOn(since)}; o Banco Central não respondeu agora]` : "";
+
+const reading = (label: string, r: Reading | null | undefined, when: (iso: string) => string, since?: string) =>
+  r ? `- ${label}: ${pct(r.value, 2)} (${when(r.date)})${staleNote(since)}` : `- ${label}: indisponível`;
 
 function focusLines(ind: MarketIndicators | null | undefined, year: number): string[] {
   return (["ipca", "selic"] as const).map((key) => {
@@ -38,8 +42,9 @@ function focusLines(ind: MarketIndicators | null | undefined, year: number): str
       const median = focusFor(f, y);
       return median === null ? [] : [`${y}: ${pct(median, 2)}`];
     });
+    const since = ind?.stale?.[key === "ipca" ? "focusIpca" : "focusSelic"];
     return f && parts.length
-      ? `- ${label} esperado pelo mercado (Focus de ${formatIsoDate(f.date)}): ${parts.join("; ")}`
+      ? `- ${label} esperado pelo mercado (Focus de ${formatIsoDate(f.date)}): ${parts.join("; ")}${staleNote(since)}`
       : `- ${label} esperado pelo mercado (Focus): indisponível`;
   });
 }
@@ -53,7 +58,8 @@ function historyLines(ind: MarketIndicators | null | undefined): string[] {
     w.months === 12
       ? `- ${windowName(w.months)} (${monthLabel(w.from)} a ${monthLabel(w.to)}): CDI ${pct(w.cdi, 2)}, IPCA ${pct(w.ipca, 2)}, CDI real ${pct(w.cdiReal, 2)}`
       : `- ${windowName(w.months)} (${monthLabel(w.from)} a ${monthLabel(w.to)}): CDI acumulado ${pct(w.cdi, 1)} (${pct(w.cdiYearly, 2)} a.a.), IPCA acumulado ${pct(w.ipca, 1)} (${pct(w.ipcaYearly, 2)} a.a.), CDI real ${pct(w.cdiRealYearly, 2)} a.a.`;
-  return rows.map(line);
+  const since = [ind?.stale?.historyCdi, ind?.stale?.historyIpca].filter((s): s is string => !!s).sort()[0];
+  return [...rows.map(line), ...(since ? [`- Séries${staleNote(since)}`] : [])];
 }
 
 export function buildClaudeBrief(
@@ -76,9 +82,9 @@ export function buildClaudeBrief(
     `Hoje é ${date}. Sou investidor pessoa física no Brasil, com foco em renda passiva e dividendos e horizonte de 10 anos ou mais. Quero opções concretas de investimento, com histórico de rentabilidade e comparativos, para as classes da minha carteira.`,
     "",
     "## Indicadores (Banco Central)",
-    reading("Selic meta, ao ano", indicators?.selic, (d) => `vigente em ${selicDate(d, today)}`),
-    reading("CDI, ao ano", indicators?.cdi, (d) => `em ${formatIsoDate(d)}`),
-    reading("IPCA acumulado", indicators?.ipca12m, ipcaPeriod),
+    reading("Selic meta, ao ano", indicators?.selic, (d) => `vigente em ${selicDate(d, new Date(indicators?.stale?.selic ?? today))}`, indicators?.stale?.selic),
+    reading("CDI, ao ano", indicators?.cdi, (d) => `em ${formatIsoDate(d)}`, indicators?.stale?.cdi),
+    reading("IPCA acumulado", indicators?.ipca12m, ipcaPeriod, indicators?.stale?.ipca12m),
     ...focusLines(indicators, today.getFullYear()),
     "",
     "## Histórico dos benchmarks (calculado por mim com as séries mensais do Banco Central, antes de imposto)",

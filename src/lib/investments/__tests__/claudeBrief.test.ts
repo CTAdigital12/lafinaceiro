@@ -134,3 +134,12 @@ describe("buildClaudeBrief", () => {
     );
   });
 });
+
+describe("indicador guardado do último acesso", () => {
+  it("sai marcado como desatualizado no texto", () => {
+    const rows = positions(totals(), DEFAULT_TARGETS);
+    const text = buildClaudeBrief(rows, { ...indicators, stale: { cdi: "2026-12-04T15:00:00Z" } }, today);
+    expect(text).toMatch(/CDI, ao ano: .*\[desatualizado: obtido em 04\/12\/2026/);
+    expect(text.match(/desatualizado: obtido/g)).toHaveLength(1);
+  });
+});

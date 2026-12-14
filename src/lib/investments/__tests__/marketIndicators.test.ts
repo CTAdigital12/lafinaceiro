@@ -6,7 +6,10 @@ import {
   ipcaPeriod,
   monthLabel,
   normalizeIndicators,
+  parseStored,
   selicDate,
+  withLastKnown,
+  type MarketIndicators,
 } from "../marketIndicators";
 
 describe("normalizeIndicators", () => {
@@ -71,5 +74,42 @@ describe("formatação", () => {
     expect(focusFor(f, 2027)).toBe(5.2);
     expect(focusFor(f, 2030)).toBeNull();
     expect(focusFor(null, 2027)).toBeNull();
+  });
+});
+
+describe("último valor conhecido", () => {
+  const now = new Date("2026-12-14T12:00:00Z");
+  const last: MarketIndicators = {
+    selic: { date: "2026-12-10", value: 13.5 },
+    cdi: { date: "2026-12-10", value: 13.4 },
+    ipca12m: null,
+    focus: { ipca: null, selic: null },
+    history: { cdi: null, ipca: null },
+    fetchedAt: "2026-12-11T10:00:00Z",
+  };
+  const down: MarketIndicators = { ...last, selic: null, cdi: null, fetchedAt: "2026-12-14T12:00:00Z" };
+
+  it("completa só o que faltou e guarda a data em que foi obtido", () => {
+    const r = withLastKnown({ ...down, cdi: { date: "2026-12-11", value: 13.65 } }, last, now);
+    expect(r?.selic?.value).toBe(13.5);
+    expect(r?.cdi?.value).toBe(13.65);
+    expect(r?.ipca12m).toBeNull();
+    expect(r?.stale).toEqual({ selic: "2026-12-11T10:00:00Z" });
+  });
+
+  it("falhas seguidas não renovam a data do número guardado", () => {
+    const first = withLastKnown(down, last, now)!;
+    const again = withLastKnown(down, parseStored(JSON.stringify(first)), now);
+    expect(again?.stale?.cdi).toBe("2026-12-11T10:00:00Z");
+  });
+
+  it("consulta inteira falhou: usa o guardado, até o limite de idade", () => {
+    expect(withLastKnown(null, last, now)?.cdi?.value).toBe(13.4);
+    expect(withLastKnown(null, last, new Date("2027-06-01T00:00:00Z"))?.cdi).toBeNull();
+  });
+
+  it("sem nada guardado, ou guardado estragado, segue como antes", () => {
+    expect(withLastKnown(null, null, now)).toBeNull();
+    expect(withLastKnown(down, parseStored("{quebrado"), now)).toBe(down);
   });
 });

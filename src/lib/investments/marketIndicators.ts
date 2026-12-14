@@ -25,7 +25,14 @@ export interface MarketIndicators {
   /** Séries mensais (% no mês), em ordem de data; o mês corrente do CDI pode ser parcial. */
   history: { cdi: Reading[] | null; ipca: Reading[] | null };
   fetchedAt: string;
+  /**
+   * Campos que o Banco Central não devolveu agora e vieram do último acesso:
+   * campo -> quando aquele número foi obtido (ISO com hora).
+   */
+  stale?: Partial<Record<IndicatorKey, string>>;
 }
+
+export type IndicatorKey = "selic" | "cdi" | "ipca12m" | "focusIpca" | "focusSelic" | "historyCdi" | "historyIpca";
 
 const isReading = (r: unknown): r is Reading =>
   !!r && typeof (r as Reading).date === "string" && Number.isFinite((r as Reading).value);
@@ -61,6 +68,62 @@ export function normalizeIndicators(raw: unknown): MarketIndicators | null {
     fetchedAt: typeof r.fetchedAt === "string" ? r.fetchedAt : "",
   };
 }
+
+/** Depois disso o número guardado deixa de ser mostrado. */
+export const MAX_STALE_DAYS = 90;
+
+/**
+ * Completa o que faltou na consulta de agora com o último valor obtido.
+ * `fresh` null = a consulta inteira falhou. O número guardado mantém a data em
+ * que foi obtido, mesmo que sobreviva a várias falhas seguidas.
+ */
+export function withLastKnown(
+  fresh: MarketIndicators | null,
+  last: MarketIndicators | null,
+  now: Date,
+): MarketIndicators | null {
+  if (!last) return fresh;
+  const stale: NonNullable<MarketIndicators["stale"]> = {};
+  const pick = <T>(key: IndicatorKey, current: T | null | undefined, previous: T | null): T | null => {
+    if (current) return current;
+    const since = last.stale?.[key] ?? last.fetchedAt;
+    const age = now.getTime() - Date.parse(since);
+    // `!(<=)` também descarta data inválida (NaN).
+    if (!previous || !(age <= MAX_STALE_DAYS * 86_400_000)) return null;
+    stale[key] = since;
+    return previous;
+  };
+  const merged: MarketIndicators = {
+    selic: pick("selic", fresh?.selic, last.selic),
+    cdi: pick("cdi", fresh?.cdi, last.cdi),
+    ipca12m: pick("ipca12m", fresh?.ipca12m, last.ipca12m),
+    focus: {
+      ipca: pick("focusIpca", fresh?.focus.ipca, last.focus.ipca),
+      selic: pick("focusSelic", fresh?.focus.selic, last.focus.selic),
+    },
+    history: {
+      cdi: pick("historyCdi", fresh?.history.cdi, last.history.cdi),
+      ipca: pick("historyIpca", fresh?.history.ipca, last.history.ipca),
+    },
+    fetchedAt: fresh?.fetchedAt || now.toISOString(),
+  };
+  return Object.keys(stale).length ? { ...merged, stale } : merged;
+}
+
+/** Lê o que foi guardado no navegador; conteúdo estragado vira null. */
+export function parseStored(text: string | null): MarketIndicators | null {
+  if (!text) return null;
+  try {
+    const raw = JSON.parse(text) as { stale?: MarketIndicators["stale"] };
+    const ind = normalizeIndicators(raw);
+    return ind && raw.stale ? { ...ind, stale: raw.stale } : ind;
+  } catch {
+    return null;
+  }
+}
+
+/** Data local (dd/mm/aaaa) em que um número guardado foi obtido. */
+export const obtainedOn = (since: string) => new Date(since).toLocaleDateString("pt-BR");
 
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
