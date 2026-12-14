@@ -147,9 +147,17 @@ export function TransactionHistory({ transactions, onEdit, onDelete }: Transacti
   const visible = processed.slice(0, 50);
 
   return (
-    <Card className="border-border/50 bg-card/50 backdrop-blur">
-      <CardHeader>
-        <CardTitle className="text-lg">Extrato de Movimentações</CardTitle>
+    <Card>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0 px-5 py-4">
+        <CardTitle className="text-base">Extrato de Movimentações</CardTitle>
+        {transactions.length > 0 && (
+          <ListSearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="Buscar por ativo ou tipo..."
+            className="w-full sm:w-72"
+          />
+        )}
       </CardHeader>
       <CardContent>
         {transactions.length === 0 ? (
@@ -158,12 +166,6 @@ export function TransactionHistory({ transactions, onEdit, onDelete }: Transacti
           </div>
         ) : (
           <>
-            <ListSearchInput
-              value={query}
-              onChange={setQuery}
-              placeholder="Buscar por ativo ou tipo..."
-              className="mb-3 max-w-xs"
-            />
             {visible.length === 0 ? (
               <p className="text-center text-muted-foreground py-8">Nenhuma movimentação corresponde à busca.</p>
             ) : (

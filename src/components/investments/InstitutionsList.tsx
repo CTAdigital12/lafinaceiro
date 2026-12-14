@@ -1,7 +1,13 @@
 import { useState } from "react";
-import { Plus, Pencil, Trash2, Building2 } from "lucide-react";
+import { Plus, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,6 +23,8 @@ import { InstitutionModal } from "./InstitutionModal";
 import type { InstitutionFormData } from "./InstitutionModal";
 
 interface InstitutionsListProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   institutions: InvestmentInstitution[];
   onCreateInstitution: (data: InstitutionFormData) => void;
   onUpdateInstitution: (data: InstitutionFormData & { id: string }) => void;
@@ -24,6 +32,8 @@ interface InstitutionsListProps {
 }
 
 export function InstitutionsList({
+  open,
+  onOpenChange,
   institutions,
   onCreateInstitution,
   onUpdateInstitution,
@@ -54,42 +64,32 @@ export function InstitutionsList({
 
   return (
     <>
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between pb-2">
-          <CardTitle className="text-lg flex items-center gap-2">
-            <Building2 className="h-5 w-5" />
-            Instituições
-          </CardTitle>
-          <Button size="sm" onClick={() => setModalOpen(true)}>
-            <Plus className="h-4 w-4 mr-1" />
-            Nova
-          </Button>
-        </CardHeader>
-        <CardContent>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Instituições</DialogTitle>
+            <DialogDescription>Editar, excluir ou cadastrar uma instituição.</DialogDescription>
+          </DialogHeader>
           {institutions.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-4">
               Nenhuma instituição cadastrada
             </p>
           ) : (
-            <div className="space-y-2">
+            <div>
               {institutions.map((institution) => (
-                <div
-                  key={institution.id}
-                  className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-accent/50 transition-colors"
-                >
-                  <div className="flex items-center gap-3">
-                    <span
-                      className="text-2xl w-10 h-10 flex items-center justify-center rounded-lg"
-                      style={{ backgroundColor: `${institution.color}20` }}
-                    >
-                      {institution.icon}
-                    </span>
-                    <span className="font-medium">{institution.name}</span>
-                  </div>
-                  <div className="flex gap-1">
+                <div key={institution.id} className="flex items-center gap-3 border-b border-border/50 py-2">
+                  <span
+                    className="text-lg w-8 h-8 flex items-center justify-center rounded-lg"
+                    style={{ backgroundColor: `${institution.color}20` }}
+                  >
+                    {institution.icon}
+                  </span>
+                  <span className="font-medium">{institution.name}</span>
+                  <div className="ml-auto flex gap-1">
                     <Button
                       variant="ghost"
                       size="icon"
+                      aria-label={`Editar ${institution.name}`}
                       onClick={() => handleEdit(institution)}
                     >
                       <Pencil className="h-4 w-4" />
@@ -97,6 +97,7 @@ export function InstitutionsList({
                     <Button
                       variant="ghost"
                       size="icon"
+                      aria-label={`Excluir ${institution.name}`}
                       onClick={() => setDeleteId(institution.id)}
                     >
                       <Trash2 className="h-4 w-4 text-destructive" />
@@ -106,8 +107,12 @@ export function InstitutionsList({
               ))}
             </div>
           )}
-        </CardContent>
-      </Card>
+          <Button className="justify-self-start" onClick={() => setModalOpen(true)}>
+            <Plus className="h-4 w-4 mr-1" />
+            Nova
+          </Button>
+        </DialogContent>
+      </Dialog>
 
       <InstitutionModal
         open={modalOpen}

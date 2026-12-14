@@ -802,13 +802,16 @@ src/
 │   │   └── InvoiceStatusBadge.tsx     # Badge de status
 │   │
 │   ├── investments/
-│   │   ├── AllocationChart.tsx
+│   │   ├── PortfolioTab.tsx           # Aba Carteira: resumo, filtros e tabela
+│   │   ├── PortfolioSummary.tsx / InstitutionFilter.tsx
 │   │   ├── AssetTable.tsx / AssetModal.tsx
 │   │   ├── InstitutionsList.tsx / InstitutionModal.tsx
 │   │   ├── TransactionHistory.tsx
+│   │   ├── InvestmentEngine.tsx       # Aba Motor: indicadores, aporte, projeção
+│   │   ├── IndicatorsStrip.tsx / ContributionPlan.tsx
+│   │   ├── ProjectionCard.tsx / ClaudeBriefCard.tsx / QuotesCard.tsx / TargetsDialog.tsx
 │   │   ├── OperationModal.tsx
-│   │   ├── UpdatePricesModal.tsx
-│   │   └── InvestmentSummaryCards.tsx
+│   │   └── UpdatePricesModal.tsx
 │   │
 │   ├── modals/
 │   │   ├── TransactionModal.tsx
