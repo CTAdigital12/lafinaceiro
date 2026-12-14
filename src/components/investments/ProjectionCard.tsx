@@ -9,7 +9,7 @@ import { Currency } from "@/components/ui/currency";
 import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 import { usePrivacyMode } from "@/contexts/PrivacyContext";
 import type { ClassTotals, Targets } from "@/lib/investments/allocation";
-import { focusFor, formatRate, type MarketIndicators } from "@/lib/investments/marketIndicators";
+import { focusFor, formatRate, obtainedOn, type MarketIndicators } from "@/lib/investments/marketIndicators";
 import {
   CDI_FRACTION,
   SCENARIOS,
@@ -49,6 +49,10 @@ export function ProjectionCard({ totals, targets, indicators, onRetry }: Props) 
 
   const cdi = indicators?.cdi?.value ?? null;
   const ipca = pickIpca(indicators);
+  const usesFocus = focusFor(indicators?.focus.ipca ?? null, new Date().getFullYear() + 1) !== null;
+  const staleSince = [indicators?.stale?.cdi, indicators?.stale?.[usesFocus ? "focusIpca" : "ipca12m"]]
+    .filter((s): s is string => !!s)
+    .sort()[0];
 
   const result = useMemo(
     () => (cdi === null || ipca === null ? null : projectAll({ totals, targets, monthly: monthly ?? 0, cdi, ipca })),
@@ -117,6 +121,11 @@ export function ProjectionCard({ totals, targets, indicators, onRetry }: Props) 
           </p>
         ) : (
           <>
+            {staleSince && (
+              <p className="text-xs text-amber-700 dark:text-amber-500">
+                O Banco Central não respondeu: a simulação usa CDI ou IPCA obtidos em {obtainedOn(staleSince)}.
+              </p>
+            )}
             <div className="grid gap-2.5 min-[821px]:grid-cols-3">
               {SCENARIOS.map((s) => {
                 const p = result[s][years];
