@@ -1,6 +1,7 @@
 # Dev Memory — checks de memória técnica.
 # validate e build-index --check BLOQUEIAM (memória inválida, possível segredo, índice desatualizado).
-# check-staleness só AVISA (anotações no PR); a política de bloqueio fica para evolução futura (ADR-0004 do kit).
+# check-staleness: mudança sem memória e sem o trailer No-Memory-Change BLOQUEIA (--require-declaration);
+# os avisos de registro possivelmente obsoleto só AVISAM (anotações e resumo do job). ADR-0004 do kit e ADR-0006 do kit.
 name: dev-memory
 
 on:
@@ -36,8 +37,8 @@ jobs:
       - name: Índice em dia
         run: node scripts/dev-memory/cli.mjs build-index --check
 
-      - name: Memória possivelmente obsoleta (aviso)
+      - name: Memória declarada (bloqueia) e possivelmente obsoleta (aviso)
         if: github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }} # via env, nunca interpolado direto no shell
-        run: node scripts/dev-memory/cli.mjs check-staleness --base "origin/$BASE_REF" --head HEAD
+        run: node scripts/dev-memory/cli.mjs check-staleness --base "origin/$BASE_REF" --head HEAD --require-declaration

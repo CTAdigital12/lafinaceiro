@@ -98,6 +98,7 @@ node scripts/dev-memory/cli.mjs check-staleness --base main   # registros afetad
 Todos os erros do `validate` precisam ser corrigidos. Cada aviso do `check-staleness` precisa ser resolvido de
 uma destas formas: revisar o registro no mesmo PR; acrescentar a um commit o trailer
 `Memory-Reviewed: <ID> <motivo>`; ou, se a tarefa não gerou memória, usar `No-Memory-Change: <motivo>`.
+No CI do PR, código alterado sem mudança em `.ai/memory/` e sem `No-Memory-Change` reprova o job.
 O detector de segredos não substitui revisão humana. Confira também se há nomes de clientes,
 domínios internos ou dados pessoais.
 

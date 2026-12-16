@@ -112,8 +112,9 @@ Ele examina o diff real e **propõe** registros, ou responde `no-memory-change`.
 | Codex / outros | "execute `.ai/skills/close-task/SKILL.md`" | Não |
 
 **Hook `Stop` (Claude Code):** ao fim de cada resposta, `scripts/dev-memory/hooks/stop-reminder.mjs` verifica
-o `git status`. Se há arquivos alterados fora de `.ai/memory/` e nenhum dentro, exibe um aviso sugerindo
-`/close-task`, uma vez por conjunto de mudanças. O estado fica em `.git/dev-memory/`, fora da árvore versionada.
+o `git status` e os commits da branch desde a base (`origin/HEAD`, `main` ou `master`). Se há arquivos alterados
+fora de `.ai/memory/` e nenhum dentro, exibe um aviso sugerindo `/close-task`, uma vez por conjunto de mudanças.
+Um commit da branch com o trailer `No-Memory-Change: <motivo>` reconhece a parte já commitada. O estado fica em `.git/dev-memory/`, fora da árvore versionada.
 O hook nunca bloqueia, nunca escreve no repositório e, em caso de erro, termina em silêncio. Limitações:
 qualquer mudança em `.ai/memory/` o silencia, e ele não existe em Codex e Gemini CLI. Para esses casos,
 a cobertura é o check de PR (`check-staleness`). Decisão completa: ADR-0003 do kit (repositório `gestor-de-ia`).
@@ -133,10 +134,12 @@ Ferramentas em `scripts/dev-memory/cli.mjs`. Usam só Node.js >= 22 e git, sem `
 |---|---|---|
 | `npm run memory:validate` | Front matter e campos por tipo, IDs únicos, status, datas, `files:` existentes (registros ativos), `supersedes`, seções obrigatórias de soluções `verified`/`approved`, segredos e dados pessoais em `.ai/memory/`, links relativos em `.ai/` | **Bloqueia** |
 | `npm run memory:index` | Gera `INDEX.md` de forma determinística, ordenado por ID e sem `rejected`. `build-index --check` só confere | **Bloqueia** se desatualizado |
-| `npm run memory:stale` | Compara o diff (`--base main`, `--head REF`; sem `--head` usa a árvore de trabalho) com `files:` e `deps:` dos registros ativos e avisa sobre arquivo alterado, removido ou renomeado, dependência alterada em manifest/lockfile e mudança sem memória | **Só avisa** (`--strict` falha) |
+| `npm run memory:stale` | Compara o diff (`--base main`, `--head REF`; sem `--head` usa a árvore de trabalho) com `files:` e `deps:` dos registros ativos e avisa sobre arquivo alterado, removido ou renomeado, dependência alterada em manifest/lockfile e mudança sem memória | Mudança sem memória e sem `No-Memory-Change` **bloqueia** (`--require-declaration`); o resto **só avisa** (`--strict` bloqueia tudo). Avisos viram anotações e resumo do job |
 | `npm run memory:check` | Os três acima em sequência | — |
 
-**Respondendo a avisos do `check-staleness`.** O aviso nunca invalida a memória; ele pede uma decisão humana registrada:
+**Respondendo a avisos do `check-staleness`.** O aviso nunca invalida a memória; ele pede uma decisão humana registrada.
+No CI do PR, a única falta que reprova o job é a de declaração: código alterado sem nada em `.ai/memory/` e sem
+`No-Memory-Change`. Os demais avisos não bloqueiam:
 - **Registro afetado:** revise-o no mesmo PR (conteúdo, `reviewed_at`, `status` ou `review_required: true`).
   Alterar o registro no diff já conta como reconhecimento.
 - **Continua válido:** acrescente a um commit da branch o trailer
