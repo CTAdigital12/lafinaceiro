@@ -92,3 +92,70 @@ test("CLI: entrada inválida e diretório inexistente não quebram o hook", () =
   assert.equal(r.status, 0);
   assert.equal(r.stdout, "");
 });
+
+// Regressão (ISSUE-0001): tarefa commitada na mesma resposta deixava a árvore limpa e o hook calado.
+function commitAll(git, msg) {
+  git("add", "-A");
+  git("-c", "commit.gpgsign=false", "commit", "-q", "-m", msg);
+}
+
+test("branch com código commitado sem memória e árvore limpa: avisa", () => {
+  const { dir, git } = makeRepo();
+  git("switch", "-q", "-c", "feature/x");
+  write(dir, "src/app.js", "export const a = 2;\n");
+  commitAll(git, "feat: muda app");
+  assert.equal(git("status", "--porcelain"), "");
+  const msg = evaluate(dir);
+  assert.match(msg, /1 arquivo\(s\) alterado\(s\) sem mudança em \.ai\/memory\/, contando os commits desta branch desde main/);
+  assert.match(msg, /src\/app\.js/);
+  assert.equal(evaluate(dir), null, "mesmo HEAD e mesma árvore não devem avisar de novo");
+});
+
+test("base master (sem main): também compara a branch", () => {
+  const { dir, git } = makeRepo();
+  git("branch", "-m", "main", "master");
+  git("switch", "-q", "-c", "feature/x");
+  write(dir, "src/app.js", "export const a = 2;\n");
+  commitAll(git, "feat: muda app");
+  assert.match(evaluate(dir), /desde master/);
+});
+
+test("novo commit na branch depois do aviso: avisa de novo", () => {
+  const { dir, git } = makeRepo();
+  git("switch", "-q", "-c", "feature/x");
+  write(dir, "src/app.js", "export const a = 2;\n");
+  commitAll(git, "feat: 1");
+  assert.ok(evaluate(dir));
+  write(dir, "src/app.js", "export const a = 3;\n");
+  commitAll(git, "feat: 2");
+  assert.ok(evaluate(dir));
+});
+
+test("memória commitada na branch: silêncio", () => {
+  const { dir, git } = makeRepo();
+  git("switch", "-q", "-c", "feature/x");
+  write(dir, "src/app.js", "export const a = 2;\n");
+  write(dir, ".ai/memory/CURRENT_STATE.md", "# Estado\n");
+  commitAll(git, "feat: muda app e memória");
+  assert.equal(evaluate(dir), null);
+});
+
+test("trailer No-Memory-Change reconhece só a parte commitada", () => {
+  const { dir, git } = makeRepo();
+  git("switch", "-q", "-c", "feature/x");
+  write(dir, "src/app.js", "export const a = 2;\n");
+  commitAll(git, "fix: typo\n\nNo-Memory-Change: correção pontual");
+  assert.equal(evaluate(dir), null);
+  write(dir, "src/novo.js", "export const b = 1;\n");
+  const msg = evaluate(dir);
+  assert.match(msg, /1 arquivo\(s\)/);
+  assert.match(msg, /src\/novo\.js/);
+  assert.doesNotMatch(msg, /src\/app\.js/);
+});
+
+test("na própria base, commits não contam (só a árvore de trabalho)", () => {
+  const { dir, git } = makeRepo();
+  write(dir, "src/app.js", "export const a = 2;\n");
+  commitAll(git, "feat: direto na main");
+  assert.equal(evaluate(dir), null);
+});
