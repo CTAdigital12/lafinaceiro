@@ -3,13 +3,14 @@
 //
 //   node scripts/dev-memory/cli.mjs validate
 //   node scripts/dev-memory/cli.mjs build-index [--check]
-//   node scripts/dev-memory/cli.mjs check-staleness [--base main] [--head REF] [--strict]
+//   node scripts/dev-memory/cli.mjs check-staleness [--base main] [--head REF] [--strict | --require-declaration]
 //
 // Opção comum: --root DIR (padrão: raiz do repositório Git atual).
-// Códigos de saída: 0 ok | 1 falha de validação / índice desatualizado / avisos com --strict | 2 erro de uso.
+// Códigos de saída: 0 ok | 1 falha de validação / índice desatualizado / avisos com --strict /
+//   mudança sem memória e sem No-Memory-Change com --require-declaration | 2 erro de uso.
 
 import { execFileSync } from "node:child_process";
-import { realpathSync } from "node:fs";
+import { appendFileSync, realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { validate } from "./lib/validate.mjs";
@@ -25,6 +26,17 @@ function annotate(level, file, msg) {
   console.log(`::${level}${where}::${msg}`);
 }
 
+// Resumo do job no GitHub Actions (aparece na página da execução, fora do log).
+function summary(markdown) {
+  const file = GH && process.env.GITHUB_STEP_SUMMARY;
+  if (!file) return;
+  try {
+    appendFileSync(file, markdown + "\n");
+  } catch {
+    /* resumo é conveniência; não muda o resultado */
+  }
+}
+
 function parseArgs(argv) {
   const [cmd, ...rest] = argv;
   const opts = {};
@@ -32,7 +44,7 @@ function parseArgs(argv) {
     const a = rest[i];
     if (!a.startsWith("--")) throw new Error(`argumento inesperado: ${a}`);
     const key = a.slice(2);
-    if (["check", "strict"].includes(key)) opts[key] = true;
+    if (["check", "strict", "require-declaration"].includes(key)) opts[key === "require-declaration" ? "requireDeclaration" : key] = true;
     else if (["root", "base", "head"].includes(key)) {
       if (rest[i + 1] === undefined) throw new Error(`--${key} exige um valor`);
       opts[key] = rest[++i];
@@ -83,10 +95,13 @@ function cmdBuildIndex(root, { check }) {
   return 0;
 }
 
-function cmdStaleness(root, { base, head, strict }) {
+function cmdStaleness(root, { base, head, strict, requireDeclaration }) {
   const r = checkStaleness(root, { base, head });
   console.log(`check-staleness: ${r.base} (merge-base ${r.mergeBase.slice(0, 7)}) → ${r.head}; ${r.changes.length} arquivo(s) alterado(s).\n`);
   const pending = r.findings.filter((f) => !f.ack);
+  // --require-declaration: só a mudança sem memória e sem No-Memory-Change bloqueia (ADR-0006 do kit).
+  const blocking = (f) => !f.ack && (strict || (requireDeclaration && f.kind === "no-memory"));
+  const lines = [];
   for (const f of r.findings) {
     const mark = f.ack ? "✓" : "⚠";
     let msg;
@@ -94,8 +109,12 @@ function cmdStaleness(root, { base, head, strict }) {
     else if (f.kind === "dep") msg = `${f.id}: dependência referenciada "${f.dep}" mudou em ${f.path} (${f.detail})`;
     else msg = `sem memória: ${f.detail}`;
     console.log(`${mark} ${msg}${f.ack ? ` — reconhecido: ${f.ack}` : ""}`);
-    if (!f.ack) annotate("warning", f.record ?? null, msg);
+    if (!f.ack) {
+      annotate(blocking(f) ? "error" : "warning", f.record ?? null, msg);
+      lines.push(`- ${blocking(f) ? "❌" : "⚠️"} ${msg}`);
+    }
   }
+  const failing = pending.filter(blocking);
   if (pending.length) {
     console.log(`
 Como resolver cada aviso (escolha um):
@@ -103,8 +122,20 @@ Como resolver cada aviso (escolha um):
   • ainda válido: acrescente a um commit o trailer  Memory-Reviewed: <ID> <motivo>;
   • sem memória: rode close-task, ou declare no commit  No-Memory-Change: <motivo>.`);
   }
-  console.log(`\ncheck-staleness: ${pending.length} aviso(s), ${r.findings.length - pending.length} reconhecido(s).${pending.length && !strict ? " Avisos não bloqueiam (use --strict para falhar)." : ""}`);
-  return strict && pending.length ? 1 : 0;
+  const tail = failing.length
+    ? ` ${failing.length} bloqueia(m): ${strict ? "--strict" : "falta registro em .ai/memory/ ou o trailer No-Memory-Change: <motivo>"}.`
+    : pending.length
+      ? " Avisos não bloqueiam."
+      : "";
+  console.log(`\ncheck-staleness: ${pending.length} aviso(s), ${r.findings.length - pending.length} reconhecido(s).${tail}`);
+  if (pending.length) {
+    summary(
+      `### Dev Memory: ${failing.length ? "memória não declarada" : "memória possivelmente obsoleta"}\n\n${lines.join("\n")}\n\n` +
+        "Como resolver: registro afetado → revise-o no mesmo PR; ainda válido → trailer `Memory-Reviewed: <ID> <motivo>`; " +
+        "sem memória → rode close-task ou declare `No-Memory-Change: <motivo>` num commit.",
+    );
+  }
+  return failing.length ? 1 : 0;
 }
 
 export function main(argv, cwd = process.cwd()) {
@@ -125,7 +156,7 @@ export function main(argv, cwd = process.cwd()) {
     console.error(`erro: ${e.message}`);
     return 2;
   }
-  console.error("uso: cli.mjs <validate | build-index [--check] | check-staleness [--base REF] [--head REF] [--strict]> [--root DIR]");
+  console.error("uso: cli.mjs <validate | build-index [--check] | check-staleness [--base REF] [--head REF] [--strict | --require-declaration]> [--root DIR]");
   return 2;
 }
 

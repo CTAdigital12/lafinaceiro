@@ -4,7 +4,9 @@ import { spawnSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkStaleness } from "../lib/staleness.mjs";
-import { repo, cli, adr, sol, adrPath, solPath, cleanupAll } from "./helpers.mjs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { repo, cli, CLI, adr, sol, adrPath, solPath, cleanupAll } from "./helpers.mjs";
 
 after(cleanupAll);
 
@@ -130,4 +132,77 @@ test("base inexistente: erro claro com código 2", () => {
   const out = cli(dir, "check-staleness", "--base", "nao-existe");
   assert.equal(out.status, 2);
   assert.match(out.stderr, /merge-base/);
+});
+
+// ADR-0006: --require-declaration bloqueia só a mudança sem memória e sem No-Memory-Change.
+const req = (dir) => cli(dir, "check-staleness", "--base", "main", "--head", "HEAD", "--require-declaration");
+
+test("--require-declaration: código sem memória e sem trailer falha com código 1", () => {
+  const { dir, write, commit } = setup();
+  write("src/novo.ts", "export const n = 1;\n");
+  commit("feat: código sem memória");
+  const out = req(dir);
+  assert.equal(out.status, 1);
+  assert.match(out.stdout, /1 bloqueia\(m\): falta registro em \.ai\/memory\/ ou o trailer No-Memory-Change/);
+});
+
+test("--require-declaration: trailer No-Memory-Change ou memória alterada liberam", () => {
+  const a = setup();
+  a.write("src/novo.ts", "export const n = 1;\n");
+  a.commit("fix: pontual\n\nNo-Memory-Change: correção pontual");
+  assert.equal(req(a.dir).status, 0);
+
+  const b = setup();
+  b.write("src/novo.ts", "export const n = 1;\n");
+  b.write(".ai/memory/CURRENT_STATE.md", "# Estado\natualizado\n");
+  b.commit("feat: com memória");
+  assert.equal(req(b.dir).status, 0);
+});
+
+test("--require-declaration: aviso de registro possivelmente obsoleto continua só aviso", () => {
+  const { dir, write, commit } = setup();
+  write("src/auth.ts", "export const a = 2;\n"); // ADR-0001 e SOL-0001 citam este arquivo
+  write(".ai/memory/CURRENT_STATE.md", "# Estado\natualizado\n");
+  commit("feat: muda auth");
+  const out = req(dir);
+  assert.match(out.stdout, /⚠ ADR-0001: arquivo referenciado src\/auth\.ts alterado/);
+  assert.equal(out.status, 0);
+  assert.match(out.stdout, /Avisos não bloqueiam/);
+});
+
+test("GitHub Actions: o que bloqueia vira ::error, o resto ::warning, e o resumo do job é gravado", () => {
+  const { dir, write, commit } = setup();
+  write("src/auth.ts", "export const a = 2;\n");
+  commit("feat: sem memória");
+  const tmp = mkdtempSync(join(tmpdir(), "dev-memory-summary-"));
+  const file = join(tmp, "summary.md");
+  try {
+    const env = { ...process.env, GITHUB_ACTIONS: "true", GITHUB_STEP_SUMMARY: file };
+    const out = spawnSync("node", [CLI, "check-staleness", "--base", "main", "--head", "HEAD", "--require-declaration", "--root", dir], { env, encoding: "utf8" });
+    assert.equal(out.status, 1);
+    assert.match(out.stdout, /^::error::sem memória: /m);
+    assert.match(out.stdout, /^::warning file=\.ai\/memory\/decisions\/ADR-0001-teste\.md,line=1::ADR-0001/m);
+    const md = readFileSync(file, "utf8");
+    assert.match(md, /### Dev Memory: memória não declarada/);
+    assert.match(md, /❌ sem memória/);
+    assert.match(md, /⚠️ ADR-0001/);
+    assert.match(md, /No-Memory-Change: <motivo>/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("fora do GitHub Actions o resumo não é gravado", () => {
+  const { dir, write, commit } = setup();
+  write("src/novo.ts", "export const n = 1;\n");
+  commit("feat");
+  const tmp = mkdtempSync(join(tmpdir(), "dev-memory-summary-"));
+  const file = join(tmp, "summary.md");
+  try {
+    const env = { ...process.env, GITHUB_ACTIONS: "", GITHUB_STEP_SUMMARY: file };
+    spawnSync("node", [CLI, "check-staleness", "--base", "main", "--head", "HEAD", "--require-declaration", "--root", dir], { env, encoding: "utf8" });
+    assert.throws(() => readFileSync(file, "utf8"));
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });
