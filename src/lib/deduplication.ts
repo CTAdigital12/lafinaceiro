@@ -399,16 +399,23 @@ function dayNumber(date: string): number {
  * suposição, não prova: quem chama mostra o par na revisão e deixa
  * "Importar mesmo assim".
  *
- * - Só é candidato quem NÃO tem `original_description`. Um importado já tem a
- *   sua linha de extrato; casar outra linha com ele esconderia um lançamento
- *   real (dois PIX de mesmo valor em dias seguidos).
+ * - Sem `original_description` (feito à mão), qualquer texto serve.
+ * - Com `original_description` (importado), só se o texto for O MESMO desta
+ *   linha: é a mesma linha do banco com a data mudada depois. Em 13/12/2026 o
+ *   pagamento da fatura (R$ 8.254,48, "FATURA PAGA Personnalite") foi movido
+ *   de 14/12 para 13/12 para acompanhar a planilha do cartão; o extrato da
+ *   conta seguiu dizendo 14/12, a regra exata exigiu o mesmo dia e o
+ *   pagamento entrou duas vezes. Importado com OUTRO texto continua fora:
+ *   casar com ele esconderia um lançamento real (dois PIX de mesmo valor em
+ *   dias seguidos — no Itaú o dia vai no texto, "PIX TRANSF Rulhan 13 10").
  * - `skip.items`: linhas já resolvidas (duplicata exata, previsto casado).
- * - `skip.existingIds`: lançamentos que a regra exata já consumiu.
+ * - `skip.existingIds`: lançamentos que a regra exata já consumiu, inclusive
+ *   o de texto igual que está no dia certo.
  * - Empate: ganha o de data mais próxima.
  * - Divisão conta como uma linha com o valor somado, como nas outras regras.
  */
 export function matchManualEntries<T extends ManualCandidate>(
-  importedItems: Array<{ date: string; amount: number; type: string }>,
+  importedItems: Array<{ date: string; amount: number; type: string; description?: string }>,
   existingTransactions: T[],
   skip: { items: ReadonlySet<number>; existingIds: ReadonlySet<string> },
 ): Map<number, CollapsedRow<T>> {
@@ -416,15 +423,17 @@ export function matchManualEntries<T extends ManualCandidate>(
   const usedExistingIds = new Set(skip.existingIds);
   const TOLERANCE = 0.05;
 
-  const manualRows = collapseSplitGroups(existingTransactions).filter((row) => !row.original_description);
+  const rows = collapseSplitGroups(existingTransactions);
 
   importedItems.forEach((item, index) => {
     if (skip.items.has(index)) return;
     const itemDay = dayNumber(item.date);
+    const itemText = item.description == null ? null : normalizeString(item.description);
 
     let best: CollapsedRow<T> | null = null;
     let bestDistance = Infinity;
-    for (const row of manualRows) {
+    for (const row of rows) {
+      if (row.original_description && normalizeString(row.original_description) !== itemText) continue;
       if (row.splitMemberIds.some((id) => usedExistingIds.has(id))) continue;
       if (row.type !== item.type) continue;
       if (Math.abs(Number(row.amount) - item.amount) > TOLERANCE) continue;

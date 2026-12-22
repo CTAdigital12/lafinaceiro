@@ -51,6 +51,61 @@ describe("matchManualEntries", () => {
     expect(matchManualEntries([PIX], [ontem], NADA).size).toBe(0);
   });
 
+  describe("importado com a data mudada depois (caso de 21/12/2026)", () => {
+    // O pagamento da fatura entrou em 14/12, foi movido para 13/12 para
+    // acompanhar a planilha do cartão, e o extrato da conta seguiu dizendo 14/12.
+    const FATURA = { date: "2026-12-14", description: "FATURA PAGA Personnalite", amount: 8254.48, type: "expense" };
+    const movido = manual({
+      id: "pagamento",
+      date: "2026-12-13",
+      description: "FATURA PAGA Personnalite",
+      original_description: "FATURA PAGA Personnalite",
+      amount: 8254.48,
+      type: "expense",
+    });
+
+    it("reconhece a mesma linha do banco a 1 dia de distância", () => {
+      // A regra exata exige o mesmo dia — por isso entrou duas vezes.
+      expect(findAccountDuplicates([FATURA], [movido]).size).toBe(0);
+      expect(matchManualEntries([FATURA], [movido], NADA).get(0)?.id).toBe("pagamento");
+    });
+
+    it("compara o texto sem caixa nem espaços extras", () => {
+      const item = { ...FATURA, description: "  fatura paga PERSONNALITE " };
+      expect(matchManualEntries([item], [movido], NADA).size).toBe(1);
+    });
+
+    it("não passa de 3 dias", () => {
+      expect(matchManualEntries([FATURA], [movido], NADA).size).toBe(1);
+      expect(matchManualEntries([FATURA], [{ ...movido, date: "2026-12-10" }], NADA).size).toBe(0);
+    });
+
+    it("sem o texto da linha (caminho da fatura do cartão), importado segue fora", () => {
+      const { description: _semTexto, ...semTexto } = FATURA;
+      expect(matchManualEntries([semTexto], [movido], NADA).size).toBe(0);
+    });
+
+    it("o que já casou no dia certo não é usado de novo", () => {
+      // Dois rendimentos iguais em dias próximos: o de 03/12 já casou pela
+      // regra exata e não pode esconder o de 05/12.
+      const rend = (id: string, date: string) =>
+        manual({ id, date, description: "REND PAGO APLIC AUT MAIS", original_description: "REND PAGO APLIC AUT MAIS", amount: 0.02, type: "income" });
+      const linhas = [
+        { date: "2026-12-03", description: "REND PAGO APLIC AUT MAIS", amount: 0.02, type: "income" },
+        { date: "2026-12-05", description: "REND PAGO APLIC AUT MAIS", amount: 0.02, type: "income" },
+      ];
+      const existentes = [rend("dia3", "2026-12-03")];
+      const exatas = findAccountDuplicates(linhas, existentes);
+      expect([...exatas.keys()]).toEqual([0]);
+
+      const m = matchManualEntries(linhas, existentes, {
+        items: new Set(exatas.keys()),
+        existingIds: new Set([...exatas.values()].flatMap((r) => r.splitMemberIds)),
+      });
+      expect(m.size).toBe(0);
+    });
+  });
+
   it("respeita o que a regra exata já resolveu", () => {
     expect(matchManualEntries([PIX], [manual()], { items: new Set([0]), existingIds: new Set() }).size).toBe(0);
     expect(matchManualEntries([PIX], [manual()], { items: new Set(), existingIds: new Set(["manual"]) }).size).toBe(0);
