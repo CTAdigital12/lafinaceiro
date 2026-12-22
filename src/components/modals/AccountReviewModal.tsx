@@ -111,7 +111,11 @@ interface ReviewItem extends AccountImportedItem {
   /** Previsto já DIVIDIDO que o extrato confirma: todas as partes. */
   matchedPendingSplitIds: string[];
   /** Lançamento feito à mão que esta linha do extrato confirma (ver matchManualEntries). */
-  matchedManual: { ids: string[]; description: string; date: string } | null;
+  /**
+   * Lançamento existente que esta linha do extrato confirma (ver matchManualEntries):
+   * feito à mão, ou importado com o mesmo texto e a data mudada depois (`imported`).
+   */
+  matchedManual: { ids: string[]; description: string; date: string; imported: boolean } | null;
 }
 
 interface AccountReviewModalProps {
@@ -305,7 +309,16 @@ export function AccountReviewModal({
         setReviewItems(itemsWithCategories.map((item, index) => {
           const manual = manualMatches.get(index);
           return manual
-            ? { ...item, isDuplicate: true, matchedManual: { ids: manual.splitMemberIds, description: manual.description, date: manual.date } }
+            ? {
+                ...item,
+                isDuplicate: true,
+                matchedManual: {
+                  ids: manual.splitMemberIds,
+                  description: manual.description,
+                  date: manual.date,
+                  imported: Boolean(manual.original_description),
+                },
+              }
             : item;
         }));
       } catch (error) {
@@ -851,7 +864,7 @@ export function AccountReviewModal({
           <div className="flex-shrink-0 flex items-start gap-2 p-3 rounded-lg bg-accent/50 text-accent-foreground text-sm">
             <ArrowRightLeft className="h-4 w-4 mt-0.5 flex-shrink-0" />
             <span>
-              {manualMatchCount} {manualMatchCount === 1 ? "lançamento feito à mão confere com o extrato e será vinculado a ele" : "lançamentos feitos à mão conferem com o extrato e serão vinculados a ele"}, sem duplicar. Confira o par; se for outro lançamento, marque “Importar mesmo assim”.
+              {manualMatchCount} {manualMatchCount === 1 ? "lançamento já existente confere com o extrato e será vinculado a ele" : "lançamentos já existentes conferem com o extrato e serão vinculados a eles"}, sem duplicar. Confira o par; se for outro lançamento, marque “Importar mesmo assim”.
             </span>
           </div>
         )}
@@ -919,8 +932,10 @@ export function AccountReviewModal({
                         {item.matchedManual && !item.forceImport && (
                           <Badge variant="outline" className="text-xs flex-shrink-0 bg-accent text-accent-foreground border-accent">
                             <ArrowRightLeft className="h-3 w-3 mr-1" />
-                            Lançado à mão: {item.matchedManual.description}
-                            {item.matchedManual.date !== item.date && ` (${item.matchedManual.date})`}
+                            {item.matchedManual.imported
+                              ? `Já importada em ${item.matchedManual.date}: passa para a data do banco`
+                              : <>Lançado à mão: {item.matchedManual.description}
+                                {item.matchedManual.date !== item.date && ` (${item.matchedManual.date})`}</>}
                           </Badge>
                         )}
                         {item.isDuplicate && item.matchedPendingSplitIds.length > 0 && !item.forceImport && (
