@@ -1,4 +1,4 @@
-import { Link as LinkIcon, MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { ArrowRightLeft, Link as LinkIcon, MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -30,6 +30,7 @@ import { useListSearchSort } from "@/hooks/useListSearchSort";
 import { SortableHead } from "@/components/ui/sortable-header";
 import { ListSearchInput } from "@/components/ui/list-search-input";
 import { formatDateBR } from "@/lib/dateUtils";
+import { isBaixaDeSaldo } from "@/lib/investments/saldoFunding";
 
 type InvestmentTx = InvestmentTransaction & { asset: InvestmentAsset };
 
@@ -88,6 +89,9 @@ const TYPE_LABELS: Record<string, string> = {
   dividend: "Dividendo",
 };
 
+/** Baixa de saldo: dinheiro que mudou de ativo, não saiu da carteira. */
+const TYPE_COLORS_SALDO = "bg-violet-500/10 text-violet-500";
+
 const TYPE_COLORS: Record<string, string> = {
   buy: "bg-blue-500/10 text-blue-500",
   sell: "bg-red-500/10 text-red-500",
@@ -121,8 +125,65 @@ function LinkedBadge() {
   );
 }
 
+/**
+ * Selo das operações de compra paga com saldo: a baixa do saldo ("Usado na
+ * compra de X") e a compra em si ("paga com Saldo Y"). Não é resgate nem
+ * vínculo com a conta corrente: o dinheiro só mudou de ativo dentro da corretora.
+ */
+function SaldoBadge({ label, hint }: { label: string; hint: string }) {
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Badge
+            variant="outline"
+            className="font-medium text-xs gap-1 bg-violet-500/5 text-violet-500/90 border-violet-500/30"
+          >
+            <ArrowRightLeft className="h-3 w-3" aria-hidden />
+            {label}
+          </Badge>
+        </TooltipTrigger>
+        <TooltipContent>{hint}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
 export function TransactionHistory({ transactions, onEdit, onDelete }: TransactionHistoryProps) {
   const formatCurrency = useFormatCurrency();
+
+  // Compra → baixa que a pagou, e compra por id (para a baixa dizer de qual compra veio).
+  const legByBuy = new Map<string, InvestmentTx>();
+  const byId = new Map<string, InvestmentTx>();
+  for (const t of transactions) {
+    byId.set(t.id, t);
+    if (t.funds_operation_id) legByBuy.set(t.funds_operation_id, t);
+  }
+
+  /** Tipo mostrado: a baixa de saldo não é "Venda / Resgate". */
+  const typeLabel = (t: InvestmentTx) => (isBaixaDeSaldo(t) ? "Uso de saldo" : TYPE_LABELS[t.type]);
+
+  const SaldoMarks = ({ tx }: { tx: InvestmentTx }) => {
+    if (isBaixaDeSaldo(tx)) {
+      const buy = byId.get(tx.funds_operation_id as string);
+      return (
+        <SaldoBadge
+          label={`usado na compra de ${buy?.asset?.ticker ?? "ativo"}`}
+          hint="Dinheiro que já estava na corretora e virou outro ativo. Edite ou exclua pela compra."
+        />
+      );
+    }
+    const leg = legByBuy.get(tx.id);
+    if (leg) {
+      return (
+        <SaldoBadge
+          label={`paga com ${leg.asset?.name ?? "saldo"}`}
+          hint="Pago com o saldo da corretora; a conta corrente não foi tocada."
+        />
+      );
+    }
+    return null;
+  };
 
   const formatNumber = (value: number) =>
     new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 8 }).format(value);
@@ -132,10 +193,11 @@ export function TransactionHistory({ transactions, onEdit, onDelete }: Transacti
       (t) => t.asset?.ticker,
       (t) => t.asset?.name,
       (t) => TYPE_LABELS[t.type],
+      (t) => (isBaixaDeSaldo(t) ? "Uso de saldo" : undefined),
     ],
     sortAccessors: {
       date: (t) => new Date(t.date),
-      type: (t) => TYPE_LABELS[t.type] ?? t.type,
+      type: (t) => (isBaixaDeSaldo(t) ? "Uso de saldo" : TYPE_LABELS[t.type]) ?? t.type,
       ticker: (t) => t.asset?.ticker ?? "",
       quantity: (t) => Number(t.quantity),
       price: (t) => Number(t.unit_price),
@@ -193,10 +255,11 @@ export function TransactionHistory({ transactions, onEdit, onDelete }: Transacti
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <Badge variant="outline" className={cn("font-medium", TYPE_COLORS[tx.type])}>
-                            {TYPE_LABELS[tx.type]}
+                          <Badge variant="outline" className={cn("font-medium", isBaixaDeSaldo(tx) ? TYPE_COLORS_SALDO : TYPE_COLORS[tx.type])}>
+                            {typeLabel(tx)}
                           </Badge>
                           {tx.linked_transaction_id && <LinkedBadge />}
+                          <SaldoMarks tx={tx} />
                         </div>
                       </TableCell>
                       <TableCell>
@@ -213,7 +276,8 @@ export function TransactionHistory({ transactions, onEdit, onDelete }: Transacti
                         {tx.realized_profit ? formatCurrency(tx.realized_profit) : "—"}
                       </TableCell>
                       <TableCell className="text-right">
-                        <RowActionsMenu tx={tx} onEdit={onEdit} onDelete={onDelete} />
+                        {/* A baixa de saldo é parte da compra: edita-se e exclui-se pela compra. */}
+                        {!isBaixaDeSaldo(tx) && <RowActionsMenu tx={tx} onEdit={onEdit} onDelete={onDelete} />}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -227,17 +291,18 @@ export function TransactionHistory({ transactions, onEdit, onDelete }: Transacti
                 <div key={tx.id} className="border border-border/50 rounded-lg p-3 bg-background/50">
                   <div className="flex items-center justify-between mb-2 gap-2">
                     <div className="flex items-center gap-2 flex-wrap min-w-0">
-                      <Badge variant="outline" className={cn("font-medium text-xs", TYPE_COLORS[tx.type])}>
-                        {TYPE_LABELS[tx.type]}
+                      <Badge variant="outline" className={cn("font-medium text-xs", isBaixaDeSaldo(tx) ? TYPE_COLORS_SALDO : TYPE_COLORS[tx.type])}>
+                        {typeLabel(tx)}
                       </Badge>
                       {tx.linked_transaction_id && <LinkedBadge />}
+                      <SaldoMarks tx={tx} />
                       <span className="font-medium truncate">{tx.asset?.ticker || "—"}</span>
                     </div>
                     <div className="flex items-center gap-1 flex-shrink-0">
                       <span className="text-xs text-muted-foreground whitespace-nowrap">
                         {formatDateBR(tx.date)}
                       </span>
-                      <RowActionsMenu tx={tx} onEdit={onEdit} onDelete={onDelete} size="sm" />
+                      {!isBaixaDeSaldo(tx) && <RowActionsMenu tx={tx} onEdit={onEdit} onDelete={onDelete} size="sm" />}
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-sm">

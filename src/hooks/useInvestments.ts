@@ -14,6 +14,7 @@ import { AUTO_CREATED_PREFIX, isAutoCreatedLinkedTransaction } from "@/lib/inves
 import { UNLINKED_TRANSACTIONS_KEY } from "@/hooks/useUnlinkedIncomes";
 import { type AssetType } from "@/lib/investments/assetTypes";
 import { writeFailure } from "@/lib/investments/priceUpdates";
+import { baixaDoSaldo, isBaixaDeSaldo, motivoDeNaoPagarComSaldo } from "@/lib/investments/saldoFunding";
 
 export type PricingMethod = "unit_price" | "total_balance";
 
@@ -72,6 +73,11 @@ export interface InvestmentTransaction {
   date: string;
   realized_profit: number | null;
   linked_transaction_id: string | null;
+  /**
+   * Só nas baixas de saldo: id da compra que elas pagaram (ver `saldoFunding`).
+   * Opcional porque só essas linhas a têm; as demais vêm null do banco.
+   */
+  funds_operation_id?: string | null;
   notes: string | null;
   created_at: string;
   asset?: InvestmentAsset;
@@ -118,7 +124,7 @@ export type NovoAtivo = Omit<
  */
 export type NovaOperacao = Omit<
   InvestmentTransaction,
-  "id" | "user_id" | "created_at" | "asset" | "linked_transaction_id" | "notes"
+  "id" | "user_id" | "created_at" | "asset" | "linked_transaction_id" | "notes" | "funds_operation_id"
 > & {
   // Colunas nulas por natureza: nenhum ponto de criação as informa.
   linked_transaction_id?: string | null;
@@ -128,6 +134,12 @@ export type NovaOperacao = Omit<
   categoryId?: string;
   linkMode?: "existing" | "new";
   existingTransactionId?: string;
+  /**
+   * Compra paga com o saldo da corretora: id do ativo "Saldo em Corretora".
+   * Em vez de mexer na conta corrente, o app dá baixa no saldo (ver
+   * `saldoFunding`). Exclui `createExpenseTransaction`.
+   */
+  fundedBySaldoAssetId?: string;
 };
 
 export function useInvestments() {
@@ -476,6 +488,113 @@ export function useInvestments() {
   }
 
   // ============================================================
+  // Compra paga com o saldo da corretora (ver lib/investments/saldoFunding).
+  // ============================================================
+
+  /** Lê o ativo no banco: o cache pode estar defasado depois de um reverse. */
+  async function fetchAsset(id: string): Promise<InvestmentAsset | null> {
+    const { data, error } = await supabase
+      .from("investment_assets")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) throw error;
+    return (data as InvestmentAsset | null) ?? null;
+  }
+
+  /** Baixas de saldo que pagaram a compra `buyId` (no máximo uma, pelo índice único). */
+  async function fetchFundingLegs(buyId: string): Promise<InvestmentTransaction[]> {
+    const { data, error } = await supabase
+      .from("investment_transactions")
+      .select("*")
+      .eq("funds_operation_id", buyId);
+    if (error) throw error;
+    return (data ?? []) as InvestmentTransaction[];
+  }
+
+  /**
+   * Valida, ANTES de gravar qualquer coisa, que o saldo escolhido cobre a
+   * compra. `devolucao` é o que a baixa antiga (edição) devolve ao saldo.
+   */
+  async function assertCanFundWithSaldo(
+    saldoAssetId: string,
+    compraAssetId: string,
+    valor: number,
+    devolucao = 0,
+  ) {
+    const saldoAsset = await fetchAsset(saldoAssetId);
+    const motivo = motivoDeNaoPagarComSaldo({
+      saldoAsset,
+      compraAssetId,
+      saldoAssetId,
+      valor,
+      devolucao,
+    });
+    if (motivo) throw new Error(motivo);
+  }
+
+  /** Grava a baixa do saldo e aplica o efeito no ativo de saldo. */
+  async function createFundingLeg(
+    buyId: string,
+    buy: { total_value: number; date: string },
+    saldoAssetId: string,
+    buyTicker?: string,
+  ) {
+    if (!user?.id) throw new Error("Usuário não autenticado");
+    const saldoAsset = await fetchAsset(saldoAssetId);
+    if (!saldoAsset) throw new Error("Ativo de saldo não encontrado");
+
+    const row = baixaDoSaldo({
+      userId: user.id,
+      saldoAssetId,
+      compraId: buyId,
+      compraTicker: buyTicker,
+      valor: buy.total_value,
+      date: buy.date,
+    });
+    const { data: leg, error: legErr } = await supabase
+      .from("investment_transactions")
+      .insert([row])
+      .select()
+      .single();
+    if (legErr) throw legErr;
+
+    try {
+      await applyAssetMutationForTx(saldoAsset, row);
+    } catch (err) {
+      await supabase.from("investment_transactions").delete().eq("id", leg.id);
+      throw err;
+    }
+  }
+
+  /** Desfaz as baixas de saldo de uma compra: devolve o saldo e apaga a linha. */
+  async function undoFundingLegs(buyId: string) {
+    const legs = await fetchFundingLegs(buyId);
+    for (const leg of legs) {
+      const saldoAsset = await fetchAsset(leg.asset_id);
+      if (saldoAsset) {
+        await reverseAssetMutationForTx(saldoAsset, {
+          type: leg.type,
+          quantity: leg.quantity,
+          unit_price: leg.unit_price,
+          fees: leg.fees,
+          total_value: leg.total_value,
+        });
+      }
+      const { error } = await supabase.from("investment_transactions").delete().eq("id", leg.id);
+      if (error) throw error;
+    }
+    return legs;
+  }
+
+  /** A baixa é parte de uma compra: mexer nela sozinha deixaria a compra "paga com saldo" sem baixa. */
+  function assertNotFundingLeg(tx: InvestmentTransaction) {
+    if (isBaixaDeSaldo(tx)) {
+      throw new Error("Esta baixa de saldo pertence a uma compra. Edite ou exclua a compra.");
+    }
+  }
+
+  // ============================================================
   // Create transaction (buy/sell/dividend)
   // ============================================================
   const createTransaction = useMutation({
@@ -490,8 +609,16 @@ export function useInvestments() {
         categoryId,
         linkMode,
         existingTransactionId,
+        fundedBySaldoAssetId,
         ...txData
       } = transaction;
+
+      // Pagar com o saldo é incompatível com mexer na conta corrente, e só
+      // faz sentido numa compra. Valida antes de gravar qualquer linha.
+      const fundWithSaldo = txData.type === "buy" ? fundedBySaldoAssetId : undefined;
+      if (fundWithSaldo) {
+        await assertCanFundWithSaldo(fundWithSaldo, txData.asset_id, txData.total_value);
+      }
 
       // Insert investment transaction
       const { data: investmentTx, error: txError } = await supabase
@@ -517,7 +644,9 @@ export function useInvestments() {
           await applyAssetMutationForTx(asset, txData);
         }
 
-        if (createExpenseTransaction && accountId) {
+        if (fundWithSaldo) {
+          await createFundingLeg(investmentTx.id, txData, fundWithSaldo, asset?.ticker);
+        } else if (createExpenseTransaction && accountId) {
           await createOrLinkTransactionForOp(investmentTx.id, txData, {
             accountId,
             categoryId,
@@ -568,8 +697,11 @@ export function useInvestments() {
         categoryId,
         linkMode,
         existingTransactionId,
+        fundedBySaldoAssetId,
         ...txData
       } = input;
+
+      const fundWithSaldo = txData.type === "buy" ? fundedBySaldoAssetId : undefined;
 
       // 1. Snapshot da row antiga (com asset). Fresco do DB, não do cache.
       const { data: oldTxRaw, error: oldErr } = await supabase
@@ -580,6 +712,18 @@ export function useInvestments() {
       if (oldErr) throw oldErr;
       const oldTx = oldTxRaw as InvestmentTransaction & { asset: InvestmentAsset };
       const oldAsset = oldTx.asset;
+      assertNotFundingLeg(oldTx);
+
+      // 1b. Valida o saldo ANTES de reverter qualquer coisa: a baixa antiga
+      //     desta compra devolve o dinheiro ao saldo, então conta como
+      //     disponível se for o mesmo ativo de saldo.
+      if (fundWithSaldo) {
+        const oldLegs = await fetchFundingLegs(id);
+        const devolucao = oldLegs
+          .filter((l) => l.asset_id === fundWithSaldo)
+          .reduce((sum, l) => sum + l.total_value, 0);
+        await assertCanFundWithSaldo(fundWithSaldo, txData.asset_id, txData.total_value, devolucao);
+      }
 
       // 2. Reverter efeito no ativo antigo.
       if (oldAsset) {
@@ -592,10 +736,11 @@ export function useInvestments() {
         });
       }
 
-      // 3. Lidar com transação vinculada antiga.
+      // 3. Lidar com transação vinculada antiga (e com a baixa de saldo antiga).
       if (oldTx.linked_transaction_id) {
         await deleteOwnedLinkedTransaction(oldTx.linked_transaction_id, oldTx.type);
       }
+      await undoFundingLegs(id);
 
       // 4. Atualizar a row e zerar o link (passo 6 vai re-setar se aplicável).
       const { error: updErr } = await supabase
@@ -627,8 +772,10 @@ export function useInvestments() {
       // 6. Aplicar nova mutação no ativo.
       await applyAssetMutationForTx(freshAsset as InvestmentAsset, txData);
 
-      // 7. Re-criar/linkar transação na conta corrente, se aplicável.
-      if (createExpenseTransaction && accountId) {
+      // 7. Re-criar/linkar transação na conta corrente, ou dar baixa no saldo.
+      if (fundWithSaldo) {
+        await createFundingLeg(id, txData, fundWithSaldo, (freshAsset as InvestmentAsset).ticker);
+      } else if (createExpenseTransaction && accountId) {
         await createOrLinkTransactionForOp(id, txData, {
           accountId,
           categoryId,
@@ -671,6 +818,7 @@ export function useInvestments() {
         .single();
       if (fetchErr) throw fetchErr;
       const oldTx = oldTxRaw as InvestmentTransaction & { asset: InvestmentAsset };
+      assertNotFundingLeg(oldTx);
 
       if (oldTx.asset) {
         await reverseAssetMutationForTx(oldTx.asset, {
@@ -685,6 +833,7 @@ export function useInvestments() {
       if (oldTx.linked_transaction_id) {
         await deleteOwnedLinkedTransaction(oldTx.linked_transaction_id, oldTx.type);
       }
+      await undoFundingLegs(id);
 
       const { error: delErr } = await supabase
         .from("investment_transactions")
