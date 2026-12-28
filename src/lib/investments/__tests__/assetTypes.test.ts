@@ -10,6 +10,7 @@ import {
   selectableTypesFor,
   usesTotalBalancePricing,
 } from "@/lib/investments/assetTypes";
+import { classOfAssetType } from "@/lib/investments/allocation";
 
 describe("tipos aceitos pelo banco", () => {
   /**
@@ -46,8 +47,8 @@ describe("usesTotalBalancePricing", () => {
     expect(usesTotalBalancePricing("saldo_corretora")).toBe(true);
   });
 
-  it("ação, cripto e renda variável seguem por quantidade × cotação", () => {
-    for (const tipo of ["renda_variavel", "acoes", "etfs", "bdrs", "crypto", "desconhecido"]) {
+  it("ação, FII, cripto e renda variável seguem por quantidade × cotação", () => {
+    for (const tipo of ["renda_variavel", "acoes", "etfs", "bdrs", "fiis", "crypto", "desconhecido"]) {
       expect(usesTotalBalancePricing(tipo), tipo).toBe(false);
     }
   });
@@ -61,6 +62,12 @@ describe("rótulos de tipo de ativo", () => {
     for (const tipo of ASSET_TYPES) {
       expect(ASSET_TYPE_LABELS[tipo], `sem rótulo para ${tipo}`).toBeTruthy();
     }
+  });
+
+  it("FII é oferecido no cadastro, com rótulo próprio (e não misturado em Fundos ou Renda Variável)", () => {
+    expect(SELECTABLE_ASSET_TYPES).toContain("fiis");
+    expect(assetTypeLabel("fiis")).toBe("Fundos Imobiliários");
+    expect(classOfAssetType("fiis")).toBe("fiis");
   });
 
   it("tipo desconhecido cai no valor cru em vez de sumir da tela", () => {

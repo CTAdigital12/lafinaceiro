@@ -6,6 +6,7 @@ const COLORS: Record<string, string> = {
   etfs: "bg-fuchsia-500",
   bdrs: "bg-pink-500",
   fundos: "bg-green-600",
+  fiis: "bg-teal-500",
   crypto: "bg-amber-500",
   saldo_corretora: "bg-slate-400",
   capitalizacao: "bg-foreground",
