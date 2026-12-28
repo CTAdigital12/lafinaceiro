@@ -12,6 +12,12 @@
 #
 # A pasta só ganha o nome final depois de tudo conferido; cópia pela metade fica
 # como *.partial e é descartada na próxima execução.
+#
+# Uma execução por vez: o agendamento (login, ao acordar, 12h) e um
+# `npm run backup` na mão podem coincidir, e as duas dividem o mesmo nome de
+# pasta *.partial; a mais nova apagava a pasta da mais velha no meio do dump
+# ("auth.dump: No such file", 28/12/2026). Quem chega depois espera a primeira
+# terminar (LAFIN_LOCK_WAIT_SECONDS, 900 por padrão) e então faz a sua.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -25,6 +31,39 @@ LOG="$BACKUP_DIR/backup.log"
 exec > >(tee -a "$LOG") 2>&1
 
 trap 'die "erro inesperado na linha $LINENO (detalhes em $LOG)"' ERR
+
+# Trava por diretório (mkdir é atômico; o macOS não tem flock). O dono grava o
+# pid; trava de processo que já não existe é desfeita sozinha.
+LOCK="$BACKUP_DIR/.backup.lock"
+have_lock=""
+release_lock() {
+  if [ -n "$have_lock" ] && [ "$(cat "$LOCK/pid" 2>/dev/null || true)" = "$$" ]; then
+    rm -f "$LOCK/pid"
+    rmdir "$LOCK" 2>/dev/null || true
+  fi
+}
+acquire_lock() {
+  local waited=0 max="${LAFIN_LOCK_WAIT_SECONDS:-900}" holder
+  while ! mkdir "$LOCK" 2>/dev/null; do
+    holder="$(cat "$LOCK/pid" 2>/dev/null || true)"
+    if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then
+      log "trava de uma execução que não existe mais (pid $holder); desfazendo"
+      rm -f "$LOCK/pid"
+      rmdir "$LOCK" 2>/dev/null || true
+      continue
+    fi
+    if [ "$waited" -ge "$max" ]; then
+      die "outra cópia segue em andamento há ${max}s (pid ${holder:-?}). Se não houver, apague $LOCK"
+    fi
+    [ "$waited" -eq 0 ] && log "outra cópia em andamento (pid ${holder:-?}); aguardando terminar"
+    sleep 1
+    waited=$((waited + 1))
+  done
+  echo "$$" > "$LOCK/pid"
+  have_lock=1
+}
+trap release_lock EXIT
+acquire_lock
 
 if [ "${1:-}" = "--se-preciso" ]; then
   today="$(date +%Y-%m-%d)"

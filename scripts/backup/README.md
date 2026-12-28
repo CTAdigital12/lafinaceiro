@@ -34,6 +34,12 @@ Todo dia às 12h e ao entrar na conta (se o Mac estava desligado ao meio-dia).
 No máximo uma cópia automática por dia; as manuais (`npm run backup`) são extras.
 Se o Mac ficar desligado vários dias, ficam esses dias sem cópia.
 
+**Uma cópia por vez.** Se o agendamento e um `npm run backup` coincidirem, o que chegou depois
+espera o primeiro terminar (até 15 min, `LAFIN_LOCK_WAIT_SECONDS`) e então faz a sua; a automática,
+se já houver cópia do dia, só confirma e sai. A trava é a pasta `~/Backups/lafinaceiro/.backup.lock`,
+desfeita sozinha se o processo que a criou já não existe. Sem ela, duas execuções no mesmo minuto
+apagavam a pasta `.partial` uma da outra e uma falhava ("auth.dump: No such file", 28/12/2026).
+
 **Depois de mudar qualquer script desta pasta**, rode `bash scripts/backup/setup.sh --so-agendamento`:
 o agendamento usa a cópia em `~/Backups/lafinaceiro/bin/`, não o repositório (o macOS
 restringe tarefas em segundo plano dentro de `~/Documents`).
@@ -74,5 +80,6 @@ Notificação na tela quando:
 Os scripts foram testados contra um Postgres local fazendo papel de produção (as variáveis
 `PG*` e `LAFIN_BACKUP_DIR` no ambiente têm precedência sobre `backup.conf`;
 `LAFIN_NO_NOTIFY=1` silencia as notificações):
-cópia + `--se-preciso`, restauração com contagem idêntica, alarme de queda de transações e
-poda com 700 cópias falsas (sobram 30 dias + 12 meses).
+cópia + `--se-preciso`, restauração com contagem idêntica, alarme de queda de transações,
+poda com 700 cópias falsas (sobram 30 dias + 12 meses) e a trava (duas execuções juntas, trava de
+processo morto, dono vivo além do limite, falha no meio liberando a trava).
