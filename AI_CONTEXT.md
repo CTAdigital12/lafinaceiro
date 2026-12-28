@@ -292,6 +292,7 @@ Regras automáticas para categorizar transações importadas.
 | `date` | DATE | Não | CURRENT_DATE | Data da operação |
 | `realized_profit` | NUMERIC | Sim | null | Lucro realizado (vendas) |
 | `linked_transaction_id` | UUID | Sim | null | Transação financeira vinculada |
+| `funds_operation_id` | UUID | Sim | null | Só na baixa de saldo: id da COMPRA que ela pagou (§3.1.2); único; `ON DELETE SET NULL` |
 | `notes` | TEXT | Sim | null | Observações |
 
 ---
@@ -428,6 +429,21 @@ Regras para geração automática de transações provisórias mensais.
 - Não há gerador de `recurring_rules`: o débito mensal só é marcado sozinho pela REGRA, na importação.
 - A regra só LIGA a flag, e só em despesa: o resgate (receita) com a mesma palavra continua receita.
 - Exclusiva com corporativa/reembolsável/pagamento de fatura.
+
+---
+
+### 3.1.2 Compra paga com o saldo da corretora
+
+O PIX para a corretora é o aporte (§3.1.1) e entra no ativo `saldo_corretora` ("Saldo Rico"). Comprar um
+ativo com esse saldo move dinheiro DENTRO da corretora: não toca a conta corrente nem muda o patrimônio.
+
+- Em Nova Operação → Compra, "Pagar com o saldo da corretora" registra a compra E uma **baixa** no saldo:
+  uma operação `sell` no ativo de saldo com `funds_operation_id` = id da compra (`src/lib/investments/saldoFunding.ts`).
+- A tela chama a baixa de "Uso de saldo / usado na compra de X", nunca de resgate. Exclui o vínculo com a
+  conta corrente (`createExpenseTransaction` fica falso).
+- Saldo insuficiente é recusado ANTES de gravar (a baixa clampa em 0 e sumiria com a diferença).
+- Editar/excluir a compra desfaz a baixa (`undoFundingLegs`); editar/excluir só a baixa é recusado.
+- Migração `20261228120000_compra_com_saldo_da_corretora.sql` (coluna + índice único).
 
 ---
 

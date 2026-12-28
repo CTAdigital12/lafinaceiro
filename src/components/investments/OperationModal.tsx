@@ -45,6 +45,8 @@ import {
 } from "@/hooks/useInvestments";
 import { LinkToAccountSection } from "./LinkToAccountSection";
 import { isAutoCreatedLinkedTransaction } from "@/lib/investments/linkedTransaction";
+import { motivoDeNaoPagarComSaldo, saldoAssets } from "@/lib/investments/saldoFunding";
+import { useFormatCurrency } from "@/hooks/useFormatCurrency";
 import type { NovaOperacao, NovoAtivo } from "@/hooks/useInvestments";
 import type { AssetType } from "@/hooks/useInvestments";
 
@@ -66,8 +68,18 @@ const formSchema = z
     // Compra (aplicação) e venda (resgate): vincular lançamento existente ou criar.
     linkMode: z.enum(["existing", "new"]).optional(),
     existingTransactionId: z.string().optional(),
+    // Compra paga com o saldo que já estava na corretora (em vez da conta corrente).
+    fundWithSaldo: z.boolean().default(false),
+    saldoAssetId: z.string().optional(),
   })
   .superRefine((data, ctx) => {
+    if (data.operationType === "buy" && data.fundWithSaldo && !data.saldoAssetId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["saldoAssetId"],
+        message: "Selecione o saldo da corretora",
+      });
+    }
     if (!data.createExpense) return;
 
     if (!data.accountId) {
@@ -133,15 +145,20 @@ export function OperationModal({
       fees: 0,
       createExpense: false,
       linkMode: "existing",
+      fundWithSaldo: false,
     },
   });
 
+  const formatCurrency = useFormatCurrency();
   const operationType = form.watch("operationType");
   const isNewAsset = form.watch("newAsset");
   const quantity = form.watch("quantity");
   const unitPrice = form.watch("unitPrice");
   const fees = form.watch("fees");
   const date = form.watch("date");
+  const fundWithSaldo = form.watch("fundWithSaldo");
+  const saldoAssetId = form.watch("saldoAssetId");
+  const watchedAssetId = form.watch("assetId");
 
   const totalValue = quantity * unitPrice + (operationType === "buy" ? fees : 0);
 
@@ -159,6 +176,22 @@ export function OperationModal({
         .maybeSingle();
       if (error) throw error;
       return data;
+    },
+  });
+
+  // Em edit mode, a baixa de saldo que pagou esta compra (se houve) pré-popula
+  // "Pagar com saldo". Fica fora de `useUnlinkedTransactions`: não é lançamento
+  // da conta corrente, é outra operação de investimento.
+  const { data: fundingLegs } = useQuery({
+    queryKey: ["investment_funding_leg", operation?.id],
+    enabled: !!(open && isEditing && operation?.type === "buy"),
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("investment_transactions")
+        .select("id, asset_id, total_value")
+        .eq("funds_operation_id", operation!.id);
+      if (error) throw error;
+      return data ?? [];
     },
   });
 
@@ -204,6 +237,30 @@ export function OperationModal({
     }
   }, [open, isEditing, operation, linkedTx, form]);
 
+  useEffect(() => {
+    if (!open || !isEditing || !fundingLegs?.length) return;
+    form.setValue("fundWithSaldo", true);
+    form.setValue("saldoAssetId", fundingLegs[0].asset_id ?? undefined);
+    form.setValue("createExpense", false);
+  }, [open, isEditing, fundingLegs, form]);
+
+  // Saldos que podem pagar esta compra: ativos de saldo, menos o próprio ativo comprado.
+  const saldoOptions = saldoAssets(assets).filter((a) => a.id !== watchedAssetId);
+  const showSaldoSection = operationType === "buy" && (saldoOptions.length > 0 || fundWithSaldo);
+  const selectedSaldo = saldoOptions.find((a) => a.id === saldoAssetId);
+  // Ao editar, o saldo da baixa antiga volta antes da nova valer: conta como disponível.
+  const devolucao = fundingLegs?.find((l) => l.asset_id === saldoAssetId)?.total_value ?? 0;
+  const saldoWarning =
+    operationType === "buy" && fundWithSaldo && saldoAssetId && watchedAssetId
+      ? motivoDeNaoPagarComSaldo({
+          saldoAsset: selectedSaldo,
+          compraAssetId: watchedAssetId,
+          saldoAssetId,
+          valor: totalValue,
+          devolucao,
+        })
+      : null;
+
   const handleSubmit = async (values: FormValues) => {
     setIsSubmitting(true);
     try {
@@ -244,6 +301,9 @@ export function OperationModal({
         }
       }
 
+      const fundedBySaldo =
+        values.operationType === "buy" && values.fundWithSaldo ? values.saldoAssetId : undefined;
+
       await onSubmit({
         asset_id: assetId,
         type: values.operationType,
@@ -253,7 +313,9 @@ export function OperationModal({
         fees: values.fees,
         total_value: totalValue,
         realized_profit: realizedProfit,
-        createExpenseTransaction: values.createExpense,
+        // Pagar com saldo e mexer na conta corrente se excluem.
+        createExpenseTransaction: fundedBySaldo ? false : values.createExpense,
+        fundedBySaldoAssetId: fundedBySaldo,
         accountId: values.accountId,
         categoryId: values.categoryId,
         linkMode:
@@ -503,7 +565,63 @@ export function OperationModal({
               </p>
             </div>
 
-            {(operationType === "buy" || operationType === "sell") && (
+            {showSaldoSection && (
+              <div className="space-y-3 p-3 border rounded-lg">
+                <FormField
+                  control={form.control}
+                  name="fundWithSaldo"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                      <FormControl>
+                        <Checkbox
+                          checked={!!field.value}
+                          onCheckedChange={(checked) => {
+                            field.onChange(!!checked);
+                            // Um modo exclui o outro: o dinheiro sai do saldo OU da conta.
+                            if (checked) form.setValue("createExpense", false);
+                          }}
+                        />
+                      </FormControl>
+                      <div className="space-y-1 leading-none">
+                        <FormLabel className="font-normal">Pagar com o saldo da corretora</FormLabel>
+                        <p className="text-xs text-muted-foreground">
+                          O dinheiro já está na corretora: baixa o saldo e não mexe na conta corrente.
+                        </p>
+                      </div>
+                    </FormItem>
+                  )}
+                />
+                {fundWithSaldo && (
+                  <FormField
+                    control={form.control}
+                    name="saldoAssetId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Saldo</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value ?? ""}>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Selecione o saldo" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {saldoOptions.map((a) => (
+                              <SelectItem key={a.id} value={a.id}>
+                                {a.name} — {formatCurrency(a.current_balance || 0)}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {saldoWarning && <p className="text-sm text-destructive">{saldoWarning}</p>}
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
+              </div>
+            )}
+
+            {(operationType === "buy" || operationType === "sell") && !(operationType === "buy" && fundWithSaldo) && (
               <LinkToAccountSection
                 mode={operationType}
                 form={form}

@@ -411,6 +411,7 @@ export type Database = {
           created_at: string
           date: string
           fees: number
+          funds_operation_id: string | null
           id: string
           linked_transaction_id: string | null
           notes: string | null
@@ -426,6 +427,7 @@ export type Database = {
           created_at?: string
           date?: string
           fees?: number
+          funds_operation_id?: string | null
           id?: string
           linked_transaction_id?: string | null
           notes?: string | null
@@ -441,6 +443,7 @@ export type Database = {
           created_at?: string
           date?: string
           fees?: number
+          funds_operation_id?: string | null
           id?: string
           linked_transaction_id?: string | null
           notes?: string | null
@@ -464,6 +467,13 @@ export type Database = {
             columns: ["linked_transaction_id"]
             isOneToOne: false
             referencedRelation: "transactions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "investment_transactions_funds_operation_id_fkey"
+            columns: ["funds_operation_id"]
+            isOneToOne: true
+            referencedRelation: "investment_transactions"
             referencedColumns: ["id"]
           },
         ]

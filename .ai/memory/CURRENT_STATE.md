@@ -44,6 +44,9 @@
   classe). Migrações `20261206120000` e `20261206130000` aplicadas e conferidas em 2026-12-06; ativos reclassificados.
 
 ## Pendente
+- **Compra paga com saldo da corretora** ([ADR-0008](decisions/ADR-0008-compra-paga-com-saldo-da-corretora.md)): aplicar a
+  migração `20261228120000` (coluna `funds_operation_id`) antes de usar a opção na tela; converter a baixa já lançada
+  como resgate (Saldo Rico, ISAE4, 28/12/2026) para o formato novo.
 - **Motor de investimentos:** cotações, indicadores (BCB/Focus) e projeção de rentabilidade ficam para PRs seguintes.
 - **Aporte em investimento** ([ADR-0003](decisions/ADR-0003-aporte-em-investimento-nao-e-despesa.md)): validar na
   tela o vínculo da aplicação ao débito do extrato (branch `feat/aplicacao-vincula-debito-existente`).
