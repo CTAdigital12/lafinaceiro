@@ -34,7 +34,8 @@ export type AssetMutationInput = Pick<
 export type AssetUpdatePayload =
   | { quantity: number; average_price: number }
   | { quantity: number }
-  | { current_balance: number; average_price: number };
+  | { current_balance: number; average_price: number }
+  | { quantity: number; current_balance: number; average_price: number };
 
 /**
  * Valor aplicado de um ativo por saldo total.
@@ -70,6 +71,18 @@ export function computeAssetUpdateOnBuy(
 ): AssetUpdatePayload {
   if (asset.pricing_method === "total_balance") {
     const aporte = incoming.quantity * incoming.unit_price + incoming.fees;
+    // Ativo por saldo criado vazio (sem "posição inicial") nasce com quantity 0,
+    // e o aplicado é `quantity * average_price`: ficaria 0 para sempre, e o saldo
+    // inteiro apareceria como lucro. A primeira aplicação acerta a unidade: a
+    // posição inteira é "1", e o aplicado é o que acabou de entrar. Foi o caso
+    // do "Saldo Rico" (28/12/2026): saldo 5.237,60, aplicado 0.
+    if (asset.quantity <= 0) {
+      return {
+        quantity: 1,
+        current_balance: (asset.current_balance || 0) + aporte,
+        average_price: Math.round(aporte * 100) / 100,
+      };
+    }
     return {
       current_balance: (asset.current_balance || 0) + aporte,
       average_price: averageFor(asset, appliedOf(asset) + aporte),

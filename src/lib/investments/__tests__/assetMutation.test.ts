@@ -59,6 +59,37 @@ describe("computeAssetUpdateOnBuy", () => {
     expect(out).toEqual({ current_balance: 55_000, average_price: 45_000 });
   });
 
+  it("primeira aplicação num ativo por saldo criado vazio (quantity 0) acerta a unidade e o aplicado", () => {
+    // Saldo Rico: cadastrado sem posição inicial, quantity 0 e aplicado 0.
+    const vazio: AssetMutationInput = {
+      quantity: 0,
+      average_price: 0,
+      pricing_method: "total_balance",
+      current_balance: 0,
+    };
+    expect(computeAssetUpdateOnBuy(vazio, { quantity: 1, unit_price: 6260, fees: 0 })).toEqual({
+      quantity: 1,
+      current_balance: 6260,
+      average_price: 6260,
+    });
+  });
+
+  it("depois da primeira aplicação o aplicado segue o saldo (sem lucro fantasma)", () => {
+    const vazio: AssetMutationInput = {
+      quantity: 0,
+      average_price: 0,
+      pricing_method: "total_balance",
+      current_balance: 0,
+    };
+    const depoisDoAporte = { ...vazio, ...(computeAssetUpdateOnBuy(vazio, { quantity: 1, unit_price: 6260, fees: 0 }) as object) };
+    const depoisDaBaixa = {
+      ...depoisDoAporte,
+      ...(computeAssetUpdateOnSell(depoisDoAporte, { quantity: 1, total_value: 1022.4 }) as object),
+    } as AssetMutationInput;
+    expect(depoisDaBaixa.current_balance).toBeCloseTo(5237.6, 2);
+    expect(depoisDaBaixa.quantity * depoisDaBaixa.average_price).toBeCloseTo(5237.6, 2);
+  });
+
   it("aporte total_balance soma fees ao current_balance", () => {
     const out = computeAssetUpdateOnBuy(cdbBase, {
       quantity: 1,
