@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { edgeFunctionAuthHeaders } from "@/lib/edgeFunctionAuth";
 import { edgeFunctionErrorMessage } from "@/lib/edgeFunctionError";
 import { Upload, FileText, Loader2, X, Check, AlertCircle } from "lucide-react";
@@ -35,6 +35,7 @@ export function AccountImportModal({
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [file, setFile] = useState<File | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
@@ -199,6 +200,7 @@ export function AccountImportModal({
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
               onDrop={handleDrop}
+              onClick={() => inputRef.current?.click()}
               className={cn(
                 "border-2 border-dashed rounded-xl p-8 text-center transition-all cursor-pointer",
                 isDragOver
@@ -207,13 +209,19 @@ export function AccountImportModal({
               )}
             >
               <input
+                ref={inputRef}
                 type="file"
                 accept=".ofx,.csv,.pdf,.png,.jpg,.jpeg"
-                onChange={handleFileSelect}
+                onChange={(e) => {
+                  handleFileSelect(e);
+                  // Permite escolher o mesmo arquivo de novo depois de remover.
+                  e.target.value = "";
+                }}
+                onClick={(e) => e.stopPropagation()}
                 className="hidden"
                 id="statement-file"
               />
-              <label htmlFor="statement-file" className="cursor-pointer">
+              <label htmlFor="statement-file" className="cursor-pointer" onClick={(e) => e.stopPropagation()}>
                 <Upload className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
                 <p className="text-sm font-medium">
                   Arraste o arquivo aqui ou clique para selecionar
